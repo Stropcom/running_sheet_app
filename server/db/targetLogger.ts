@@ -186,6 +186,13 @@ export function normalizeObservationPunctuation(text: string): string {
   // and hasn't been revisited since, a separate pre-existing gap left
   // alone here rather than folded into this fix.
   //
+  // The occupant text may not itself contain one of the keywords (nor start
+  // with one): "(Vehicle R45R45), arrived at MOSS Hotel - 39 and parked in the
+  // driveway." has NO occupants — "arrived" follows the bracket straight away —
+  // and without this the rule skipped it, took "arrived at MOSS Hotel - 39 and"
+  // as the occupants of the next keyword, "parked", and wrote "and, parked"
+  // (which then made the Target Logger read those words as the occupants).
+  //
   // The middle group's first character must be non-whitespace (`\S`) —
   // without that, a bracket sitting directly against a keyword with only
   // WHITESPACE between them (e.g. "(Vehicle 1ABC123), parked...", no real
@@ -195,7 +202,7 @@ export function normalizeObservationPunctuation(text: string): string {
   // failing test before landing on this fix, not assumed correct by
   // inspection alone.
   result = result.replace(
-    /(\(Vehicle\s+[A-Za-z0-9]{2,8}\),\s*)((?:(?!\(Vehicle\s)\S)(?:(?!\(Vehicle\s).)*?)(,?)(\s*)(departed|reversed|exited|arrived|parked|stopped)\b/gi,
+    /(\(Vehicle\s+[A-Za-z0-9]{2,8}\),\s*)((?:(?!\(Vehicle\s)(?!(?:departed|reversed|exited|arrived|parked|stopped)\b)\S)(?:(?!\(Vehicle\s)(?!(?:departed|reversed|exited|arrived|parked|stopped)\b).)*?)(,?)(\s*)(departed|reversed|exited|arrived|parked|stopped)\b/gi,
     (
       _match: string,
       bracketPrefix: string,

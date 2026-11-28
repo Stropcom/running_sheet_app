@@ -299,3 +299,68 @@ test("At the start: two vehicles parked and unattended where surveillance commen
     "Vehicle 1DAR77, DARYANI driver and sole occupant, departed 4 Lawley Crescent"
   );
 });
+
+test("a target with no logged position, and vehicles parked, can walk away or walk to a vehicle", async ({
+  page,
+}) => {
+  const cin = process.env.E2E_CIN ?? "E2E1";
+  await page.goto("/");
+  const post = async (path: string, json: unknown) => {
+    const r = await page.request.post(`/api/trpc/${path}`, { data: { json } });
+    expect(r.ok(), await r.text()).toBeTruthy();
+    return (await r.json()).result.data.json;
+  };
+  const op = await post("operation.create", {
+    name: `Not located ${Date.now()}`,
+  });
+  const opId = op.id ?? op.operationId ?? op;
+  const today = new Date().toLocaleDateString("en-CA", {
+    timeZone: "Australia/Perth",
+  });
+  const target = await post("target.create", {
+    operationId: opId,
+    name: `CORNELL NotLocated ${Date.now()}`,
+    firstNames: "John",
+    surname: "CORNELL",
+  });
+  const sheet = await post("sheet.create", {
+    operationId: opId,
+    targetId: target.id ?? target.targetId ?? target,
+    sheetDate: today,
+    sheetCins: [{ cin, hasImages: false, isTeamLeader: true, isAuthor: true }],
+  });
+  const sheetId = sheet.id ?? sheet.sheetId;
+  const row = (observation: string) =>
+    post("row.create", { sheetId, observation });
+  await row(
+    "A black Land Rover Defender 4WD, bearing TAS registration 3DFA45 (Vehicle 3DFA45), park and unattended on Salamanca Place, in the vicinity of MOSS Hotel - 39."
+  );
+  await row(
+    "A green BMW X5, bearing TAS registration R45R45 (Vehicle R45R45), arrived at MOSS Hotel - 39 and parked in the driveway."
+  );
+  await page.goto(`/sheet/${sheetId}`);
+  await page.getByText("Target Logger", { exact: true }).first().click();
+
+  // CORNELL has no position, yet the card lets the officer log what he does.
+  await expect(page.getByText("Not located").first()).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Walked away", exact: true })
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Tgt to 3DFA45", exact: true })
+  ).toBeVisible();
+  const toBmw = page.getByRole("button", {
+    name: "Tgt to R45R45",
+    exact: true,
+  });
+  await expect(toBmw).toBeVisible();
+
+  await toBmw.click();
+  const logged = page
+    .locator("tbody tr")
+    .filter({ hasText: "walked towards Vehicle R45R45" });
+  await expect(logged).toHaveCount(1);
+  await expect(logged).toContainText(
+    "CORNELL exited MOSS Hotel - 39 and walked towards Vehicle R45R45."
+  );
+});

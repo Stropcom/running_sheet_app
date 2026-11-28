@@ -38,6 +38,7 @@ import {
   parkedAtCommencement,
   parkedDepartOptions,
   vehicleDepartLabel,
+  notLocatedOptions,
   walkedToVehicleLabel,
 } from "@shared/vehicleCardWording";
 import {
@@ -966,7 +967,19 @@ export function TargetPanel({ s }: { s: SheetScreen }) {
                 attn: true,
                 who: "Position not logged",
                 state: `No logged movement names ${targetCode} yet`,
-                actions: [],
+                // He is somewhere around the parked vehicles: he may walk
+                // away from the place or walk to one of them.
+                actions: notLocatedOptions({
+                  code: shortenAlreadyMentionedNames(
+                    targetCode,
+                    usedBracketCodes
+                  ),
+                  target: trackedTarget,
+                  parked: (pendingArrivals ?? []).map(a => ({
+                    rego: a.rego,
+                    address: a.address,
+                  })),
+                }),
                 latestRowId: Number.MAX_SAFE_INTEGER,
                 isTarget: true,
                 warn: staleWarn(0),

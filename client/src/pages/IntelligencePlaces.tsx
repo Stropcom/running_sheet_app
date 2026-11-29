@@ -43,11 +43,11 @@ import {
   PLACE_SOURCE_TEXT,
   PLACE_KINDS,
   WEEKDAY_SHORT,
-  addDaysISO,
   formatClock,
   formatDwell,
   placeKindLabel,
   sortPlaces,
+  sheetsWithPlaces,
   summarisePlaces,
   type PlaceKind,
   type PlaceRecord,
@@ -133,14 +133,6 @@ const KIND_STYLE: Record<
     dot: "bg-slate-500 dark:bg-slate-400",
   },
 };
-
-const PERIODS: Array<{ days: number | null; label: string }> = [
-  { days: 7, label: "7 days" },
-  { days: 14, label: "14 days" },
-  { days: 30, label: "30 days" },
-  { days: 90, label: "90 days" },
-  { days: null, label: "All" },
-];
 
 const SORTS: Array<{ id: PlaceSort; label: string }> = [
   { id: "visits", label: "Most visits" },
@@ -410,7 +402,8 @@ export default function IntelligencePlaces() {
   const utils = trpc.useUtils();
   const [operationId, setOperationId] = useState<number | null>(null);
   const [targetId, setTargetId] = useState<number | null>(null);
-  const [periodDays, setPeriodDays] = useState<number | null>(30);
+  // One running sheet, or every running sheet the target is recorded on.
+  const [sheetId, setSheetId] = useState<number | null>(null);
   const [sort, setSort] = useState<PlaceSort>("visits");
   const [hiddenKinds, setHiddenKinds] = useState<Set<PlaceKind>>(new Set());
   const [openKeys, setOpenKeys] = useState<Set<string>>(new Set());
@@ -423,6 +416,9 @@ export default function IntelligencePlaces() {
   useEffect(() => {
     setTargetId(null);
   }, [operationId]);
+  useEffect(() => {
+    setSheetId(null);
+  }, [operationId, targetId]);
 
   const query = trpc.intelligence.getTargetPlaces.useQuery(
     { operationId: operationId!, targetId: targetId! },
@@ -437,20 +433,29 @@ export default function IntelligencePlaces() {
     onError: err => toast.error(err.message),
   });
 
-  const sinceISO =
-    data && periodDays ? addDaysISO(data.todayISO, -(periodDays - 1)) : null;
+  const sheetChoices = useMemo(
+    () => (data ? sheetsWithPlaces(data.places as PlaceRecord[]) : []),
+    [data]
+  );
+  // A chosen sheet that is no longer in the answer (after a refresh) is "all".
+  const chosenSheet =
+    sheetChoices.find(s => s.sheetId === sheetId)?.sheetId ?? null;
   const periodLabel =
-    periodDays == null ? "all recorded days" : `last ${periodDays} days`;
+    chosenSheet == null
+      ? "all running sheets"
+      : (sheetChoices.find(s => s.sheetId === chosenSheet)?.sheetTitle ??
+        "one running sheet");
 
   const all = useMemo(
     () =>
       data
         ? summarisePlaces(data.places as PlaceRecord[], {
-            sinceISO,
+            sinceISO: null,
             todayISO: data.todayISO,
+            sheetId: chosenSheet,
           })
         : [],
-    [data, sinceISO]
+    [data, chosenSheet]
   );
   const counts = useMemo(() => {
     const c = new Map<PlaceKind, number>();
@@ -621,28 +626,24 @@ export default function IntelligencePlaces() {
             </Select>
           </div>
           <div className="min-w-0">
-            <span className={FORM_LABEL}>Period</span>
-            <div
-              className="grid h-9 grid-cols-5 overflow-hidden rounded-md border border-input"
-              role="group"
-              aria-label="Period"
+            <span className={FORM_LABEL}>Running sheet</span>
+            <Select
+              value={chosenSheet != null ? String(chosenSheet) : "all"}
+              onValueChange={v => setSheetId(v === "all" ? null : Number(v))}
+              disabled={!data || sheetChoices.length === 0}
             >
-              {PERIODS.map(p => (
-                <button
-                  key={p.label}
-                  type="button"
-                  aria-pressed={periodDays === p.days}
-                  onClick={() => setPeriodDays(p.days)}
-                  className={`border-r border-input text-xs font-semibold last:border-r-0 sm:text-[13px] ${
-                    periodDays === p.days
-                      ? "bg-primary text-primary-foreground"
-                      : "bg-card text-foreground hover:bg-muted"
-                  }`}
-                >
-                  {p.label}
-                </button>
-              ))}
-            </div>
+              <SelectTrigger className="w-full" aria-label="Running sheet">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All running sheets</SelectItem>
+                {sheetChoices.map(s => (
+                  <SelectItem key={s.sheetId} value={String(s.sheetId)}>
+                    {s.sheetTitle}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
           <div className="min-w-0">
             <span className={FORM_LABEL}>Sort by</span>

@@ -7,6 +7,7 @@ import {
   kindOfPlaceName,
   kindOfRegisteredLabel,
   placeKindLabel,
+  sheetsWithPlaces,
   sortPlaces,
   summarisePlaces,
   weekdayIndex,
@@ -321,6 +322,79 @@ describe("summarisePlaces", () => {
     );
     expect(a.isNew).toBe(true);
     expect(b.isNew).toBe(false);
+  });
+  it("one running sheet leaves out the visits recorded on any other", () => {
+    // rec() puts each visit on its own sheet (sheetId = its position)
+    const places = [
+      rec("a", ["2026-10-20", "2026-10-21"]),
+      rec("b", ["2026-10-22"]),
+    ];
+    const one = summarisePlaces(places, {
+      sinceISO: null,
+      todayISO: "2026-10-23",
+      sheetId: 1,
+    });
+    expect(one.map(p => [p.placeKey, p.visits.length])).toEqual([["a", 1]]);
+    // no sheet / null = every sheet
+    const all = summarisePlaces(places, {
+      sinceISO: null,
+      todayISO: "2026-10-23",
+      sheetId: null,
+    });
+    expect(all.map(p => [p.placeKey, p.visits.length])).toEqual([
+      ["a", 2],
+      ["b", 1],
+    ]);
+  });
+  it("'new this week' for one sheet is still judged on the place's whole history", () => {
+    const old = rec("old", ["2026-08-01", "2026-10-22"]);
+    const [s] = summarisePlaces([old], {
+      sinceISO: null,
+      todayISO: "2026-10-23",
+      sheetId: 1, // the 2026-10-22 visit only
+    });
+    expect(s.visits).toHaveLength(1);
+    expect(s.isNew).toBe(false);
+  });
+  it("lists the running sheets the target is at places on, newest first, each once", () => {
+    const sheets = sheetsWithPlaces([
+      {
+        ...rec("a", ["2026-10-01"]),
+        visits: [
+          {
+            ...rec("a", ["2026-10-01"]).visits[0],
+            sheetId: 5,
+            sheetTitle: "five",
+          },
+          {
+            ...rec("a", ["2026-10-09"]).visits[0],
+            sheetId: 5,
+            sheetTitle: "five",
+          },
+          {
+            ...rec("a", ["2026-10-20"]).visits[0],
+            sheetId: 9,
+            sheetTitle: "nine",
+          },
+        ],
+      },
+      {
+        ...rec("b", ["2026-10-30"]),
+        visits: [
+          {
+            ...rec("b", ["2026-10-30"]).visits[0],
+            sheetId: 2,
+            sheetTitle: "two",
+          },
+        ],
+      },
+    ]);
+    expect(sheets.map(s => [s.sheetId, s.lastDateISO])).toEqual([
+      [2, "2026-10-30"],
+      [9, "2026-10-20"],
+      [5, "2026-10-09"],
+    ]);
+    expect(sheetsWithPlaces([])).toEqual([]);
   });
   it("a visit with no departure is counted but adds no time", () => {
     const [s] = summarisePlaces(

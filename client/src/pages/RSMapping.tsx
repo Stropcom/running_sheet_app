@@ -218,8 +218,9 @@ export default function RSMapping() {
   // Which addresses have at least one linked photo (silently auto-linked at
   // upload time — see server/attachmentUpload.ts) — drives the popup's
   // Images button, only shown when this is true for that waypoint's address.
-  const { data: entityLinkCounts } =
-    trpc.attachment.entityLinkCounts.useQuery();
+  const { data: entityLinkCounts } = trpc.attachment.entityLinkCounts.useQuery({
+    operationIds: selectedOpId !== null ? [selectedOpId] : undefined,
+  });
   const photoKeysRef = useRef<Set<string>>(new Set());
   useEffect(() => {
     const keys = new Set<string>();
@@ -908,6 +909,7 @@ export default function RSMapping() {
           {imagesPip && (
             <ImagesPip
               label={imagesPip.label}
+              operationIds={selectedOpId !== null ? [selectedOpId] : undefined}
               onClose={() => setImagesPip(null)}
             />
           )}

@@ -1,3 +1,7 @@
+import {
+  intersectOperationIds,
+  onlyOperations,
+} from "@shared/photoOperationScope";
 import { storageGetBytes } from "../storage";
 import {
   detectAndEmbedFaces,
@@ -260,11 +264,24 @@ export const attachmentRouter = router({
       return getEntityLinksByAttachmentId(input.attachmentId);
     }),
 
-  entityLinkCounts: protectedProcedure.query(async ({ ctx }) => {
-    return getEntityLinkCounts(
-      await intelligenceOperationIds(toAccessUser(ctx.user))
-    );
-  }),
+  entityLinkCounts: protectedProcedure
+    .input(
+      z
+        .object({
+          /** Only count photos on these operations (the map pop-up is about the
+           * operation on screen). Left out = every operation. */
+          operationIds: z.array(z.number()).max(200).optional(),
+        })
+        .optional()
+    )
+    .query(async ({ ctx, input }) => {
+      return getEntityLinkCounts(
+        intersectOperationIds(
+          await intelligenceOperationIds(toAccessUser(ctx.user)),
+          input?.operationIds
+        )
+      );
+    }),
 
   byEntity: protectedProcedure
     .input(
@@ -278,13 +295,20 @@ export const attachmentRouter = router({
         ]),
         targetId: z.number().optional(),
         entityLabel: z.string().optional(),
+        /** Only photos on these operations — the map pop-up shows its own
+         * operation's photos; the profile pages leave this out and get all. */
+        operationIds: z.array(z.number()).max(200).optional(),
       })
     )
     .query(async ({ input, ctx }) => {
-      return filterByIntelligenceScope(
-        toAccessUser(ctx.user),
-        await getAttachmentsForEntity(input),
-        a => a.operationId
+      const { operationIds, ...entity } = input;
+      return onlyOperations(
+        await filterByIntelligenceScope(
+          toAccessUser(ctx.user),
+          await getAttachmentsForEntity(entity),
+          a => a.operationId
+        ),
+        operationIds
       );
     }),
 

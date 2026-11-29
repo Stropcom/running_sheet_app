@@ -195,8 +195,11 @@ export function useMapData(
   // badge and the popup's "Images" button, both of which are conditional on
   // this rather than always shown. entityLinkCounts already covers every
   // category/entity in one cheap query, so this just filters it down.
-  const { data: entityLinkCounts } =
-    trpc.attachment.entityLinkCounts.useQuery();
+  // Only the operation(s) on the map: a place's photos from another operation
+  // are on its profile, not on this pin.
+  const { data: entityLinkCounts } = trpc.attachment.entityLinkCounts.useQuery({
+    operationIds: effectiveOpIdsForMarkers,
+  });
   const photoKeysRef = useRef<Set<string>>(new Set());
   useEffect(() => {
     const keys = new Set<string>();
@@ -476,6 +479,7 @@ export function useMapData(
     refetchPinOverrides,
     pinOverridesRef,
     photoKeysRef,
+    effectiveOpIdsForMarkers,
     personPhotosByKey,
     registeredPeopleData,
     registeredPeopleLookupRef,

@@ -365,3 +365,95 @@ test("Images: a photo linked to a vehicle or a location has a purple Profile pil
     "/intelligence/vehicle/1MEN83%20blue%20Mercedes-Benz%20GLC%20station%20sedan"
   );
 });
+
+test("A map pop-up's photos are its own operation's; the location profile has them all", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const post = async (path: string, json: unknown) => {
+    const r = await page.request.post(`/api/trpc/${path}`, { data: { json } });
+    expect(r.ok(), await r.text()).toBeTruthy();
+    return (await r.json()).result.data.json;
+  };
+  const get = async (path: string, json: unknown) => {
+    const r = await page.request.get(
+      `/api/trpc/${path}?input=${encodeURIComponent(JSON.stringify({ json }))}`
+    );
+    expect(r.ok(), await r.text()).toBeTruthy();
+    return (await r.json()).result.data.json;
+  };
+  const stamp = Date.now();
+  const place = `${stamp} Boud Avenue, PERTH AIRPORT WA`;
+  // The same place, photographed by two operations.
+  const photoAt = async (name: string) => {
+    const op = await post("operation.create", { name: `${name} ${stamp}` });
+    const opId = op.id ?? op.operationId ?? op;
+    const a = await post("attachment.uploadManual", {
+      operationId: opId,
+      dataBase64: makePng().toString("base64"),
+      mimeType: "image/png",
+      fileName: "x.png",
+    });
+    const id = a.id ?? a.attachmentId ?? a;
+    await post("attachment.linkToEntity", {
+      attachmentId: id,
+      category: "location",
+      entityLabel: place,
+    });
+    return { opId, id };
+  };
+  const aurora = await photoAt("AURORA");
+  const tasmania = await photoAt("TASMANIA");
+
+  // The location profile asks for nothing narrower: both photos.
+  const all = await get("attachment.byEntity", {
+    category: "location",
+    entityLabel: place,
+  });
+  expect(all.map((p: { id: number }) => p.id).sort()).toEqual(
+    [aurora.id, tasmania.id].sort()
+  );
+  // The Tasmania pop-up: only the Tasmania photo.
+  const own = await get("attachment.byEntity", {
+    category: "location",
+    entityLabel: place,
+    operationIds: [tasmania.opId],
+  });
+  expect(own.map((p: { id: number }) => p.id)).toEqual([tasmania.id]);
+  // Nothing selected on the map: no photos.
+  const none = await get("attachment.byEntity", {
+    category: "location",
+    entityLabel: place,
+    operationIds: [],
+  });
+  expect(none).toEqual([]);
+
+  // The pop-up's Images button only appears when the operation on screen has a
+  // photo here: counts for the Tasmania operation alone still include the place,
+  // counts for an operation with no photo of it do not.
+  const key = (c: { category: string; entityKey: string | null }) =>
+    c.category === "location" && (c.entityKey ?? "").includes(String(stamp));
+  const withTas = await get("attachment.entityLinkCounts", {
+    operationIds: [tasmania.opId],
+  });
+  expect(
+    withTas
+      .filter(key)
+      .reduce((n: number, c: { count: number }) => n + Number(c.count), 0)
+  ).toBe(1);
+  const lone = await post("operation.create", {
+    name: `NO PHOTOS ${stamp}`,
+  });
+  const loneId = lone.id ?? lone.operationId ?? lone;
+  const withNone = await get("attachment.entityLinkCounts", {
+    operationIds: [loneId],
+  });
+  expect(withNone.filter(key)).toEqual([]);
+  // ...while counts with no operation named (the Intelligence folder) see both.
+  const everyone = await get("attachment.entityLinkCounts", undefined);
+  expect(
+    everyone
+      .filter(key)
+      .reduce((n: number, c: { count: number }) => n + Number(c.count), 0)
+  ).toBe(2);
+});

@@ -28,6 +28,7 @@ import {
   isAddressAlreadyMentioned,
   findMissingLocationSuggestion,
   findVagueVehicleMatch,
+  getOperationById,
   getRunningSheetById,
   getTargetById,
   listShortcuts,
@@ -103,6 +104,10 @@ async function createRowFor(
         sheetDate: sheet?.sheetDate,
         time: input.time,
         timeMinutes: input.timeMinutes,
+        // the operation's own clock, not the server's (Perth)
+        timeZone: sheet
+          ? (await getOperationById(sheet.operationId))?.timeZone
+          : undefined,
       })
     : {
         time: input.time,

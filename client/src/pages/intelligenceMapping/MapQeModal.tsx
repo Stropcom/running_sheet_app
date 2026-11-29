@@ -3,6 +3,7 @@
 // (see useMapScreen.ts) and renders exactly what it rendered before. Same code; see
 // docs/features/dev-and-ops.md (Big-file plan, phase 2).
 
+import { nowOnOperationClock } from "@/lib/opTimeZone";
 import { Spinner } from "@/components/ui/spinner";
 import {
   Select,
@@ -214,17 +215,12 @@ export function MapQeModal({ s }: { s: MapScreen }) {
               <button
                 type="button"
                 onClick={() => {
-                  const n = new Date();
-                  const h24 = n.getHours();
-                  const min = n.getMinutes();
-                  const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
-                  const ampm = h24 < 12 ? "AM" : "PM";
-                  setMapQeHour(String(h12));
-                  setMapQeMinute(String(min).padStart(2, "0"));
-                  setMapQePeriod(ampm);
-                  setMapQeTimeOverride(
-                    `${String(h12).padStart(2, "0")}:${String(min).padStart(2, "0")} ${ampm}`
-                  );
+                  // the operation's clock, not the device's
+                  const n = nowOnOperationClock();
+                  setMapQeHour(n.hour12);
+                  setMapQeMinute(n.minute);
+                  setMapQePeriod(n.period);
+                  setMapQeTimeOverride(n.text);
                 }}
                 className="h-6 px-2 text-[10px] font-medium rounded border border-border bg-muted/30 hover:bg-accent/50 active:scale-95 transition-all whitespace-nowrap md:h-8 md:px-3 md:text-xs"
               >

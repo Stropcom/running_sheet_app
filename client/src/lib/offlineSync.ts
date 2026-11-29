@@ -6,6 +6,7 @@
  * correctly reference the real server-side sheet ID after sync.
  */
 
+import { deviceOperationTimeZone } from "@/lib/opTimeZone";
 import { trpcClient } from "./trpc";
 import {
   getSyncQueue,
@@ -162,6 +163,8 @@ async function processSyncEntry(entry: {
         promisNumber: payload.promisNumber,
         imsNumber: payload.imsNumber,
         investigationUnit: payload.investigationUnit,
+        // the device's own Australian clock (else Perth)
+        timeZone: deviceOperationTimeZone(),
       });
       idMap.set(localId, result.id);
       await updateDraftOperation(localId, {

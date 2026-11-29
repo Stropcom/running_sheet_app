@@ -10,7 +10,7 @@ import type { CinEntry } from "./types";
 import { exportToPDF } from "./exportToPDF";
 import type { SheetDataState } from "./useSheetData";
 import type { SheetViewStateState } from "./useSheetViewState";
-import { perthDateISO } from "@shared/runningSheetTitle";
+import { todayOnOperationClock } from "@/lib/opTimeZone";
 
 export function useSheetEditing(
   s: Pick<
@@ -143,7 +143,7 @@ export function useSheetEditing(
   const openEditSheet = () => {
     setEditSheetDate(
       (sheet as { sheetDate?: string | null } | undefined)?.sheetDate ??
-        perthDateISO(new Date())
+        todayOnOperationClock()
     );
     setEditTargetName(sheet?.targetName ?? "");
     setEditTargetMode("none");

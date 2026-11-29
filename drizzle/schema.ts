@@ -219,6 +219,12 @@ export const operations = mysqlTable("operations", {
   // Restricted: other Commands still see this operation's matches (with all
   // the details) in Region Search, but can't open it in Intelligence.
   restricted: boolean("restricted").default(false).notNull(),
+  // The one clock every time on this operation's running sheets is written
+  // in (an IANA name — see shared/operationTimeZone.ts). Existing operations
+  // were all run on Perth time, so they stay on it.
+  timeZone: varchar("timeZone", { length: 40 })
+    .default("Australia/Perth")
+    .notNull(),
   createdBy: int("createdBy").notNull(),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),

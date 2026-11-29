@@ -1,14 +1,10 @@
+import { getActiveTimeZone } from "@/lib/opTimeZone";
 import { buildExportPreviewCloseBar } from "@/lib/exportPreviewCloseBar";
 import { robotoFontFaceCss, whenFontsReady } from "@/lib/exportFonts";
 import { toast } from "sonner";
 import { format } from "date-fns";
 import type { ExportRow, OperationMeta, CinEntry } from "./types";
-import {
-  PERTH_TIME_ZONE,
-  ymdToPerthMs,
-  addDaysToYmd,
-  formatPerthDateLabel,
-} from "./perthDates";
+import { ymdToPerthMs, addDaysToYmd, formatPerthDateLabel } from "./perthDates";
 import { isFullTeamMembers } from "./teamMembers";
 
 // Renders attached photos as inline <img> tags at ~1/3 cell width, matching
@@ -313,7 +309,7 @@ export function exportToPDF(
               day: "numeric",
               month: "short",
               year: "numeric",
-              timeZone: PERTH_TIME_ZONE,
+              timeZone: getActiveTimeZone(),
             })
             .toUpperCase();
         }

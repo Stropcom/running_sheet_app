@@ -1,4 +1,6 @@
-// ── Perth date helpers (shared with SheetDetail logic) ───────────────────────
+// ── Date helpers (shared with SheetDetail logic) — on the operation's clock ──
+import { todayOnOperationClock } from "@/lib/opTimeZone";
+
 export const _PERTH_OFFSET_SUFFIX = "T00:00:00+08:00";
 
 export const _PERTH_OFFSET_MS = 8 * 60 * 60 * 1000;
@@ -16,26 +18,18 @@ export function _addDaysToYmd(ymd: string, days: number) {
 }
 
 export function _formatPerthDateLabel(ymd: string) {
-  return new Date(`${ymd}${_PERTH_OFFSET_SUFFIX}`)
+  return new Date(`${ymd}T12:00:00Z`)
     .toLocaleDateString("en-AU", {
       weekday: "short",
       day: "numeric",
       month: "short",
       year: "numeric",
-      timeZone: _PERTH_TIME_ZONE,
+      timeZone: "UTC",
     })
     .toUpperCase();
 }
 
+/** Today's date on the operation's clock (name kept from when it was Perth's). */
 export function _getTodayPerthYmd() {
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: _PERTH_TIME_ZONE,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(new Date());
-  const year = parts.find(p => p.type === "year")?.value ?? "1970";
-  const month = parts.find(p => p.type === "month")?.value ?? "01";
-  const day = parts.find(p => p.type === "day")?.value ?? "01";
-  return `${year}-${month}-${day}`;
+  return todayOnOperationClock();
 }

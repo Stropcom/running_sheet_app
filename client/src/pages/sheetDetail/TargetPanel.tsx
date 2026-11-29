@@ -3,6 +3,7 @@
 // (see useSheetScreen.ts) and renders exactly what it rendered before. Same code; see
 // docs/features/dev-and-ops.md (Big-file plan, phase 2).
 
+import { nowOnOperationClock, todayOnOperationClock } from "@/lib/opTimeZone";
 import { fillRoute } from "@shared/parkingRoute";
 import { seatedOccupantWording, seatsOf } from "@shared/vehicleSeats";
 import { orderRsChips } from "@shared/rsChips";
@@ -1071,21 +1072,7 @@ export function TargetPanel({ s }: { s: SheetScreen }) {
             // Rule 2: no cell open → it becomes its own row. Vehicles stay
             // written as plain "Vehicle 1ORB419", exactly as the cards
             // phrase them.
-            const perth = (opts: Intl.DateTimeFormatOptions) =>
-              new Intl.DateTimeFormat("en-GB", {
-                timeZone: "Australia/Perth",
-                ...opts,
-              }).formatToParts(new Date());
-            const part = (
-              parts: Intl.DateTimeFormatPart[],
-              type: string
-            ): string => parts.find(p => p.type === type)?.value ?? "";
-            const d = perth({
-              year: "numeric",
-              month: "2-digit",
-              day: "2-digit",
-            });
-            const todayYmd = `${part(d, "year")}-${part(d, "month")}-${part(d, "day")}`;
+            const todayYmd = todayOnOperationClock(); // the operation's clock
             const forToday = !sheet?.sheetDate || sheet.sheetDate === todayYmd;
             if (!isOnline || !forToday) {
               insertAtFocused(text);
@@ -1096,20 +1083,14 @@ export function TargetPanel({ s }: { s: SheetScreen }) {
               }
               return;
             }
-            const t = perth({
-              hour: "2-digit",
-              minute: "2-digit",
-              hour12: false,
-            });
-            const h24 = parseInt(part(t, "hour"), 10) % 24;
-            const min = parseInt(part(t, "minute"), 10);
-            const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
-            const timeStr = `${String(h12).padStart(2, "0")}:${String(min).padStart(2, "0")} ${h24 < 12 ? "AM" : "PM"}`;
+            // The time is the operation's clock, not the device's or Perth's.
+            const nowClock = nowOnOperationClock();
+            const timeStr = nowClock.text;
             _addRowOnline
               .mutateAsync({
                 sheetId,
                 time: timeStr,
-                timeMinutes: h24 * 60 + min,
+                timeMinutes: nowClock.minutes,
                 observation: text,
               })
               .then(created => {

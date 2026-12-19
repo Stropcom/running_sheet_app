@@ -109,6 +109,28 @@ export function continuedOccupantWording(input: {
 }
 
 /**
+ * One person alone in a vehicle nobody was seen in: a vehicle found "parked and
+ * unattended", or one known only from someone walking to it and getting in. The
+ * only person ever logged in it is the one who got in, so the departure reads
+ * "HOGAN driver and sole occupant" (the DSO chip's wording) rather than a bare
+ * "HOGAN", which says nothing about who else was in it. Null when anyone else
+ * is logged in it, when the vehicle arrived with its own occupant wording (that
+ * wording stands), or when it is not known to be unattended.
+ */
+export function soleDriverWording(input: {
+  occupants: string[];
+  /** The vehicle's own row says it was parked and unattended. */
+  unattended: boolean | undefined;
+  /** No arrival row at all: known only from someone getting into it. */
+  noArrival?: boolean;
+}): string | null {
+  if (input.occupants.length !== 1) return null;
+  if (!input.unattended && !input.noArrival) return null;
+  const who = input.occupants[0].trim();
+  return who ? `${who} driver and sole occupant` : null;
+}
+
+/**
  * The "Left address" sentence: who left, and from where, stopping after "walked "
  * so the officer types the rest (the route and where to) straight on — no
  * "[route] towards [location]" placeholders to delete first. The one trailing

@@ -37,6 +37,7 @@ import {
   continuedOccupantWording,
   leftAddressSentence,
   parkedAtCommencement,
+  soleDriverWording,
   parkedDepartOptions,
   vehicleDepartLabel,
   notLocatedOptions,
@@ -423,6 +424,13 @@ export function TargetPanel({ s }: { s: SheetScreen }) {
                           rego,
                           occupants,
                           placements: pendingPlacements ?? [],
+                        }) ??
+                        // Found parked and unattended, and the one person who
+                        // got into it is the only one logged: HOGAN driver and
+                        // sole occupant.
+                        soleDriverWording({
+                          occupants,
+                          unattended: a.unattended,
                         }) ??
                         carNames,
                       usedBracketCodes
@@ -836,7 +844,14 @@ export function TargetPanel({ s }: { s: SheetScreen }) {
                         rego,
                         occupants: names,
                         placements: ps,
-                      }) ?? names.join(", ")
+                      }) ??
+                      // No arrival row: known only from someone getting in.
+                      soleDriverWording({
+                        occupants: names,
+                        unattended: false,
+                        noArrival: true,
+                      }) ??
+                      names.join(", ")
                     }, departed ${at ?? "[location]"} and continued via:`,
                   },
                 ],

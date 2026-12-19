@@ -233,7 +233,11 @@ test("Tgt to an unattended vehicle, then Depart, names him in it", async ({
     .locator("tbody tr")
     .filter({ hasText: "departed Dental Boutique Perth" });
   await expect(departed).toHaveCount(1);
-  await expect(departed).toContainText("SANTOS");
+  // The one person who got into a vehicle found unattended is its driver and
+  // sole occupant (the DSO chip's wording), not a bare "SANTOS".
+  await expect(departed).toContainText(
+    "Vehicle 1EMB303, SANTOS driver and sole occupant, departed"
+  );
   await expect(departed).not.toContainText("unseen occupant");
 });
 

@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { CalendarDays, Clock, TrendingUp, ChevronLeft, ChevronRight, PhoneCall, Plane, GraduationCap, Bell, BellOff } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { toast } from "sonner";
-import { SHIFT_LABELS, SHIFT_TIMES, shiftClass, ON_DUTY_CODES, ON_CALL_CODES, ROSTER_START, ROSTER_END } from "@shared/ctoRosterShiftUtils";
+import { SHIFT_LABELS, SHIFT_TIMES, shiftClass, ON_DUTY_CODES, ON_CALL_CODES, ROSTER_START, ROSTER_END, shiftsRemainingThisYear } from "@shared/ctoRosterShiftUtils";
 import {
   format, parseISO, isBefore, isToday, startOfToday,
   startOfMonth, endOfMonth, eachDayOfInterval,
@@ -23,12 +23,6 @@ type ShiftEntry = { shiftDate: string; shiftCode: string };
 // Court attendance isn't "available" the same way) — scoped to this page only.
 const MY_SHIFTS_ON_DUTY_CODES = new Set([...Array.from(ON_DUTY_CODES), "c"]);
 
-// "2026" while the roster is inside one year, "2026–2027" across two.
-const ROSTER_YEAR = (() => {
-  const a = parseISO(ROSTER_START).getFullYear();
-  const b = parseISO(ROSTER_END).getFullYear();
-  return a === b ? String(a) : `${a}–${b}`;
-})();
 
 const ROSTER_MONTHS: Date[] = (() => {
   const months: Date[] = [];
@@ -71,11 +65,12 @@ export default function MyShiftsPage() {
   const { stats } = useMemo(() => {
     if (!shifts) return { stats: { onDuty: 0, rest: 0, leave: 0, onCall: 0, deployment: 0, training: 0, total: 0 } };
     const todayStr = format(today, "yyyy-MM-dd");
-    // Rolling from today to the end of the roster, not the whole roster — a
-    // shift already worked shouldn't keep inflating today's count.
-    const sorted = [...shifts]
-      .filter(s => s.shiftDate >= todayStr)
-      .sort((a, b) => a.shiftDate.localeCompare(b.shiftDate));
+    // From today to the end of the current calendar year (see
+    // shiftsRemainingThisYear): a shift already worked shouldn't keep
+    // inflating today's count, and next year's shifts are next year's figures.
+    const sorted = shiftsRemainingThisYear(shifts, todayStr).sort((a, b) =>
+      a.shiftDate.localeCompare(b.shiftDate)
+    );
     const stats = {
       onDuty:     sorted.filter(s => MY_SHIFTS_ON_DUTY_CODES.has(s.shiftCode)).length,
       // Plain "o" (weekend on-call) counts as both Rest and On-Call — it's
@@ -128,7 +123,7 @@ export default function MyShiftsPage() {
         <div className="mb-4 flex items-baseline justify-between gap-2">
           <div className="flex items-baseline gap-2">
             <h1 className="text-xl font-semibold text-foreground tracking-tight">My Shifts</h1>
-            <span className="text-sm text-muted-foreground">{ROSTER_YEAR}</span>
+            <span className="text-sm text-muted-foreground">{format(today, "yyyy")}</span>
           </div>
           {/* Roster is still being actively edited/tested — this lets people
               turn off "your shift changed" notifications without affecting
@@ -148,6 +143,9 @@ export default function MyShiftsPage() {
         </div>
 
         {/* ── Compact stats grid ──────────────────────────────────────────────── */}
+        <p className="text-xs text-muted-foreground mb-1.5">
+          Figures: today to 31 Dec {format(today, "yyyy")}
+        </p>
         <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2 mb-5">
           {[
             { label: "On Duty",    value: stats.onDuty,     icon: TrendingUp,    color: "text-emerald-600" },

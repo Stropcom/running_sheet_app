@@ -23,6 +23,15 @@ import { format } from "date-fns";
 import type { Member } from "./types";
 
 // ── Bulk copy popup (Dialog on desktop, Sheet on mobile) ─────────────────────
+/** The "To Date" a copy starts with: the end of this calendar year, as it was
+ * when the roster itself ended with the year — not the whole roster, so a copy
+ * does not by default reach a year ahead. It can be set later, up to the
+ * roster's last day. */
+function defaultCopyEnd(): string {
+  const yearEnd = `${format(new Date(), "yyyy")}-12-31`;
+  return yearEnd > ROSTER_END ? ROSTER_END : yearEnd;
+}
+
 export function BulkCopySheet({
   open,
   members,
@@ -49,14 +58,14 @@ export function BulkCopySheet({
   const [startDate, setStartDate] = useState(() =>
     format(new Date(), "yyyy-MM-dd")
   );
-  const [endDate, setEndDate] = useState(ROSTER_END);
+  const [endDate, setEndDate] = useState(defaultCopyEnd);
 
   useEffect(() => {
     if (open) {
       setSourceMemberId("");
       setTargetMemberIds(new Set());
       setStartDate(format(new Date(), "yyyy-MM-dd"));
-      setEndDate(ROSTER_END);
+      setEndDate(defaultCopyEnd());
     }
   }, [open]);
 

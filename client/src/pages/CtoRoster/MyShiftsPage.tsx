@@ -23,7 +23,12 @@ type ShiftEntry = { shiftDate: string; shiftCode: string };
 // Court attendance isn't "available" the same way) — scoped to this page only.
 const MY_SHIFTS_ON_DUTY_CODES = new Set([...Array.from(ON_DUTY_CODES), "c"]);
 
-const ROSTER_YEAR = parseISO(ROSTER_START).getFullYear();
+// "2026" while the roster is inside one year, "2026–2027" across two.
+const ROSTER_YEAR = (() => {
+  const a = parseISO(ROSTER_START).getFullYear();
+  const b = parseISO(ROSTER_END).getFullYear();
+  return a === b ? String(a) : `${a}–${b}`;
+})();
 
 const ROSTER_MONTHS: Date[] = (() => {
   const months: Date[] = [];
@@ -66,8 +71,8 @@ export default function MyShiftsPage() {
   const { stats } = useMemo(() => {
     if (!shifts) return { stats: { onDuty: 0, rest: 0, leave: 0, onCall: 0, deployment: 0, training: 0, total: 0 } };
     const todayStr = format(today, "yyyy-MM-dd");
-    // Rolling from today to the end of the roster year, not the whole
-    // year — a shift already worked shouldn't keep inflating today's count.
+    // Rolling from today to the end of the roster, not the whole roster — a
+    // shift already worked shouldn't keep inflating today's count.
     const sorted = [...shifts]
       .filter(s => s.shiftDate >= todayStr)
       .sort((a, b) => a.shiftDate.localeCompare(b.shiftDate));

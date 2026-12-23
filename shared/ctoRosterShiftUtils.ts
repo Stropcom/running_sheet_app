@@ -81,6 +81,6 @@ export const ON_DUTY_CODES = new Set(["d", "a", "ad", "adoc", "aoc", "doc"]);
 export const ON_CALL_CODES = new Set(["o", "doc", "adoc", "aoc"]);
 
 export const ROSTER_START = "2026-05-18";
-export const ROSTER_END = "2026-12-31";
+export const ROSTER_END = "2027-12-31";
 
 export const TEAM_NAMES = ["Team 1", "Team 2", "PTT", "Capability"] as const;

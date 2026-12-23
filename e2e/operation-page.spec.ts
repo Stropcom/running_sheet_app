@@ -86,3 +86,47 @@ test("the operation page shows its sheet cards in both views, the summaries tab 
   await expect(page.getByText(/home address/i).first()).toBeVisible();
   await noError("the target card");
 });
+
+test("a dialog taller than the screen scrolls, so Edit Operation's top and bottom can be reached on a phone", async ({
+  page,
+}) => {
+  const post = async (path: string, json: unknown) => {
+    const r = await page.request.post(`/api/trpc/${path}`, { data: { json } });
+    expect(r.ok(), await r.text()).toBeTruthy();
+    return (await r.json()).result.data.json;
+  };
+  await page.goto("/");
+  const op = await post("operation.create", {
+    name: `Tall dialog ${Date.now()}`,
+  });
+  const opId = op.id ?? op.operationId ?? op;
+  // A phone held upright, short enough that the form does not fit.
+  await page.setViewportSize({ width: 390, height: 600 });
+  await page.goto(`/operation/${opId}`);
+  await page.getByTitle("Edit operation details").click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+
+  // The dialog fits the screen and scrolls inside itself.
+  const box = await dialog.boundingBox();
+  expect(box!.y).toBeGreaterThanOrEqual(0);
+  expect(box!.y + box!.height).toBeLessThanOrEqual(600);
+  const scrolls = await dialog.evaluate(
+    el => el.scrollHeight > el.clientHeight + 1
+  );
+  expect(scrolls).toBe(true);
+
+  // Bottom: Save Changes and Delete Operation can be scrolled to and seen.
+  const save = dialog.getByRole("button", { name: "Save Changes" });
+  await save.scrollIntoViewIfNeeded();
+  await expect(save).toBeInViewport();
+  const del = dialog.getByRole("button", { name: "Delete Operation" });
+  await del.scrollIntoViewIfNeeded();
+  await expect(del).toBeInViewport();
+
+  // Top: back up to the title.
+  await dialog.evaluate(el => el.scrollTo(0, 0));
+  await expect(
+    dialog.getByRole("heading", { name: "Edit Operation" })
+  ).toBeInViewport();
+});

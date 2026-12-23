@@ -385,6 +385,15 @@ test("Team Duty Roster on a phone: the month sits in the frozen corner, follows 
   const corner = page.getByTestId("roster-month-corner");
   await expect(corner).toBeVisible();
   await expect(corner).toHaveText(/^[A-Z][a-z]{2} \d{4}$/);
+  // The roster opens at today and runs only from May to the end of 2026, so
+  // late in the year there are not 2400 px left to scroll and the month never
+  // changed (CI failed on 19 Dec). Start from its first day instead, so the
+  // test does not depend on the date it is run.
+  await page.evaluate(() => {
+    const el = document.querySelector(".overflow-auto.cursor-grab");
+    if (el) el.scrollLeft = 0;
+  });
+  await expect(corner).toHaveText("May 2026");
   const before = (await corner.textContent()) ?? "";
   // Scroll the grid a few weeks sideways: the corner month follows.
   await page.evaluate(() => {

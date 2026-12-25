@@ -79,6 +79,9 @@ export const ROSTER_ID_REFS: Record<string, Ref[]> = {
     ["member", "sourceMemberId"],
     ["member", "targetMemberIds[]"],
   ],
+  // Fill ahead names teams: only the chosen teams of the request's own Command
+  // are read or written (its data functions are scoped by Command too).
+  "ctoRoster.roster.continuePattern": [["team", "teamIds[]"]],
   "ctoRoster.roster.detectCycle": [["member", "memberId"]],
   "ctoRoster.roster.repeatCycle": [["member", "sourceMemberId"]],
   "ctoRoster.draft.get": [["draft", "draftId"]],

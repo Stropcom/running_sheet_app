@@ -56,6 +56,7 @@ import {
 import { ShiftEditSheet } from "./ShiftEditSheet";
 import { BulkApplySheet } from "./BulkApplySheet";
 import { BulkCopySheet } from "./BulkCopySheet";
+import { FillAheadDialog } from "./FillAheadDialog";
 import { TeamDropZoneRow, MemberRow, SortableMemberRow } from "./MemberRows";
 import type { RosterScreen } from "./useRosterScreen";
 
@@ -181,7 +182,7 @@ export function RosterView({ s }: { s: RosterScreen }) {
             </Button>
           </div>
           {/* Row 2: month nav and the zoom slider. Then Today, Bulk Edit and
-              Bulk Copy: on a phone they drop to their own row as equal thirds
+              Bulk Copy (and, for an admin, Fill ahead): on a phone they drop to their own row as an equal 2 × 2
               (they used to be squeezed onto the month picker's line and
               overlapped it); from tablet width up they stay in the one row. */}
           <div className="flex flex-wrap items-center gap-1.5 pb-0.5">
@@ -215,7 +216,7 @@ export function RosterView({ s }: { s: RosterScreen }) {
             <div
               className={cn(
                 "grid basis-full gap-1.5 sm:contents",
-                isAdmin ? "grid-cols-3" : "grid-cols-1"
+                isAdmin ? "grid-cols-2" : "grid-cols-1"
               )}
             >
               <Button
@@ -268,6 +269,8 @@ export function RosterView({ s }: { s: RosterScreen }) {
                     <Scissors className="h-3.5 w-3.5" />
                     {bulkCopyMode ? `${selectedCells.size} sel` : "Bulk Copy"}
                   </button>
+                  {/* Fill ahead: continue each team's base pattern */}
+                  <FillAheadDialog />
                 </>
               )}
             </div>

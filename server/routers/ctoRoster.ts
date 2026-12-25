@@ -10,6 +10,8 @@ import {
   upsertCtoRosterShift,
   bulkUpdateCtoRosterShifts,
   bulkCopyCtoRosterShifts,
+  previewCtoRosterContinuePattern,
+  applyCtoRosterContinuePattern,
   addCtoRosterMember,
   deleteCtoRosterMember,
   moveCtoRosterMember,
@@ -77,6 +79,7 @@ import {
   applyTaskingSyncFor,
 } from "../ctoRoster";
 import { groupSyncChanges } from "../../shared/taskingRosterSync";
+import { ROSTER_START, ROSTER_END } from "../../shared/ctoRosterShiftUtils";
 import { protectedProcedure, router } from "../_core/trpc";
 
 import { adminProcedure } from "./_helpers";
@@ -110,6 +113,23 @@ const findingIdentityInput = z.object({
     .min(1)
     .max(200),
 });
+
+/** The dates "Fill ahead" works on: inside the roster, the end not before the start. */
+const continuePatternDates = z.object({
+  fromDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  untilDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+});
+const insideRoster = (d: { fromDate: string; untilDate: string }) =>
+  d.fromDate >= ROSTER_START && d.untilDate <= ROSTER_END;
+const endNotBeforeStart = (d: { fromDate: string; untilDate: string }) =>
+  d.untilDate >= d.fromDate;
+const continuePatternInput = continuePatternDates
+  .refine(insideRoster, {
+    message: `Dates must be inside the roster (${ROSTER_START} to ${ROSTER_END}).`,
+  })
+  .refine(endNotBeforeStart, {
+    message: "The end date is before the start date.",
+  });
 
 export const ctoRosterRouter = router({
   teams: router({
@@ -645,6 +665,56 @@ export const ctoRosterRouter = router({
         });
         const { changedByMember: _changedByMember, ...publicResult } = result;
         return publicResult;
+      }),
+
+    /**
+     * "Fill ahead", read-only: what continuing each team's base pattern from
+     * `fromDate` to `untilDate` would write, read from the team's last twelve
+     * weeks (shared/rosterPatternContinue.ts). Nothing is changed.
+     */
+    previewContinuePattern: adminProcedure
+      .input(continuePatternInput)
+      .query(async ({ input }) =>
+        previewCtoRosterContinuePattern({
+          fromDate: input.fromDate,
+          untilDate: input.untilDate,
+        })
+      ),
+
+    /**
+     * "Fill ahead": writes the base pattern for the chosen teams from
+     * `fromDate` to `untilDate`, only on days the person has no shift on, and
+     * puts one entry per team on the roster audit log. No shift-change
+     * notifications are sent (nothing existing is changed).
+     */
+    continuePattern: adminProcedure
+      .input(
+        continuePatternDates
+          .extend({ teamIds: z.array(z.number()).min(1).max(50) })
+          .refine(insideRoster, {
+            message: `Dates must be inside the roster (${ROSTER_START} to ${ROSTER_END}).`,
+          })
+          .refine(endNotBeforeStart, {
+            message: "The end date is before the start date.",
+          })
+      )
+      .mutation(async ({ ctx, input }) => {
+        const result = await applyCtoRosterContinuePattern(
+          {
+            fromDate: input.fromDate,
+            untilDate: input.untilDate,
+            teamIds: input.teamIds,
+          },
+          ctx.user.id
+        );
+        for (const t of result.teams)
+          await writeCtoRosterAudit({
+            userId: ctx.user.id,
+            userName: ctx.user.name,
+            action: "continue_pattern",
+            detail: `Filled ahead ${t.teamName}: continued the team's base shift pattern from ${result.fromDate} to ${result.untilDate} — ${t.written} shift(s) written on days with no shift (existing shifts kept)`,
+          });
+        return result;
       }),
   }),
 

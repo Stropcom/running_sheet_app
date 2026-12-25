@@ -91,6 +91,14 @@ export {
   detectCtoRosterCycle,
   repeatCtoRosterCycle,
 } from "./ctoRoster/repeatCycle";
+export {
+  previewCtoRosterContinuePattern,
+  applyCtoRosterContinuePattern,
+} from "./ctoRoster/continuePattern";
+export type {
+  ContinuePatternPreview,
+  ContinuePatternTeam,
+} from "./ctoRoster/continuePattern";
 export type {
   RepeatCtoRosterCycleResult,
   CtoRosterCyclePreviewDay,

@@ -3,21 +3,22 @@
 // docs/features/dev-and-ops.md (Big-file plan, phase 3).
 
 import { ROSTER_START, ROSTER_END } from "@shared/ctoRosterShiftUtils";
-import { eachDayOfInterval, parseISO } from "date-fns";
-
-export const MONTHS = [
-  "May 2026",
-  "Jun 2026",
-  "Jul 2026",
-  "Aug 2026",
-  "Sep 2026",
-  "Oct 2026",
-  "Nov 2026",
-  "Dec 2026",
-];
+import {
+  eachDayOfInterval,
+  eachMonthOfInterval,
+  format,
+  parseISO,
+} from "date-fns";
 
 export const ROSTER_START_DATE = parseISO(ROSTER_START);
 export const ROSTER_END_DATE = parseISO(ROSTER_END);
+// "May 2026" … from the roster's first month to its last, written the way the
+// grid names a visible month. Built from the range (it was a hand-written list
+// that had to be edited with ROSTER_END and ended with the year).
+export const MONTHS = eachMonthOfInterval({
+  start: ROSTER_START_DATE,
+  end: ROSTER_END_DATE,
+}).map(d => format(d, "MMM yyyy"));
 export const ALL_DATES = eachDayOfInterval({
   start: ROSTER_START_DATE,
   end: ROSTER_END_DATE,

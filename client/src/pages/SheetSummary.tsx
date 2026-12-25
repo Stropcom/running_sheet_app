@@ -1,3 +1,4 @@
+import { nowOnOperationClock } from "@/lib/opTimeZone";
 import { trpc, trpcClient } from "@/lib/trpc";
 import { tidyRepeatedPlaceName } from "@/lib/addressFormat";
 import { buildDayRouteBodyHtml, longDay } from "@/lib/dayRouteExport";
@@ -458,15 +459,12 @@ function SummaryTimePicker({
               variant="outline"
               className="h-8 text-xs px-2"
               onClick={() => {
-                const now = new Date();
-                const h24 = now.getHours();
-                const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
-                const m = String(now.getMinutes()).padStart(2, "0");
-                const p = h24 < 12 ? "AM" : "PM";
-                setHour(String(h12));
-                setMinute(m);
-                setPeriod(p);
-                commit(String(h12), m, p);
+                // the operation's clock, not the device's
+                const now = nowOnOperationClock();
+                setHour(now.hour12);
+                setMinute(now.minute);
+                setPeriod(now.period);
+                commit(now.hour12, now.minute, now.period);
               }}
             >
               Now

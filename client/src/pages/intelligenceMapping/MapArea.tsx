@@ -140,6 +140,7 @@ export function MapArea({ s }: { s: MapScreen }) {
     streetViewPip,
     imagesPip,
     personPhotosByKey,
+    effectiveOpIdsForMarkers,
     setImagesPip,
     nearmapCentre,
     heatOn,
@@ -1086,6 +1087,7 @@ export function MapArea({ s }: { s: MapScreen }) {
         {imagesPip && (
           <ImagesPip
             label={imagesPip.label}
+            operationIds={effectiveOpIdsForMarkers}
             personPhotos={personPhotosByKey.get(
               addressMatchKey(imagesPip.label)
             )}

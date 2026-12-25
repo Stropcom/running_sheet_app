@@ -1,0 +1,1 @@
+ALTER TABLE `operations` ADD `timeZone` varchar(40) DEFAULT 'Australia/Perth' NOT NULL;

@@ -335,7 +335,9 @@ test("Map page: Search is one button that starts a blank search, with no Where n
   expect(await searchOf()).toBeNull();
   await page.getByRole("button", { name: "Search", exact: true }).click();
   await expect(page.getByText("One tap — the cross goes away")).toBeVisible();
-  expect((await searchOf()).hasPin).toBe(false);
+  // The screen shows the new search before the save reaches the server, so ask
+  // until the server has it (a one-shot read raced the save and got null).
+  await expect.poll(async () => (await searchOf())?.hasPin).toBe(false);
 });
 
 test("Map page: Search still shows how far he could have got with no history, and lists registered addresses in reach", async ({
@@ -644,7 +646,9 @@ test("Map page: a Search started on one screen switches on by itself for the res
   // Started again: a new, blank search, shown by itself on the second screen.
   const again = await startOn(created.sheetId);
   expect(again.ok(), await again.text()).toBeTruthy();
-  expect((await searchOf()).hasPin).toBe(false);
+  // The screen shows the new search before the save reaches the server, so ask
+  // until the server has it (a one-shot read raced the save and got null).
+  await expect.poll(async () => (await searchOf())?.hasPin).toBe(false);
   await expect.poll(predictorOn, { timeout: 40_000 }).toBe("1");
 
   // Tracks. A device with its location off is never tracked: nobody is sharing

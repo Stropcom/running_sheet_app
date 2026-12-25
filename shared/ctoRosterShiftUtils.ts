@@ -80,7 +80,22 @@ export const ON_DUTY_CODES = new Set(["d", "a", "ad", "adoc", "aoc", "doc"]);
 /** Shift codes that count as "on call" for the on-call total row */
 export const ON_CALL_CODES = new Set(["o", "doc", "adoc", "aoc"]);
 
+/**
+ * The shifts My Shifts' figures count: from today to 31 December of the
+ * CURRENT calendar year — not on to the end of the roster, which now runs into
+ * the next year (a shift already worked shouldn't keep inflating today's
+ * count, and next year's shifts belong to next year's figures). On 1 January
+ * the figures start again for the new year. `todayISO` is YYYY-MM-DD.
+ */
+export function shiftsRemainingThisYear<T extends { shiftDate: string }>(
+  shifts: readonly T[],
+  todayISO: string
+): T[] {
+  const yearEnd = `${todayISO.slice(0, 4)}-12-31`;
+  return shifts.filter(s => s.shiftDate >= todayISO && s.shiftDate <= yearEnd);
+}
+
 export const ROSTER_START = "2026-05-18";
-export const ROSTER_END = "2026-12-31";
+export const ROSTER_END = "2027-12-31";
 
 export const TEAM_NAMES = ["Team 1", "Team 2", "PTT", "Capability"] as const;

@@ -3,6 +3,7 @@
 // useMapScreen. Same code as before (only refs, callbacks and plain definitions were moved earlier,
 // never an effect); see docs/features/dev-and-ops.md (Big-file plan, phase 2).
 
+import { nowOnOperationClock } from "@/lib/opTimeZone";
 import { useEffect } from "react";
 import { teamShownOnMap } from "@shared/teamMap";
 import { signIconOf, type PlaceSignIcon } from "@shared/placeSigns";
@@ -390,20 +391,14 @@ export function useMapPins(
         const h12 = h % 12 === 0 ? 12 : h % 12;
         timeStr = `${String(h12).padStart(2, "0")}:${String(m).padStart(2, "0")} ${ampm}`;
       } else {
-        const now = new Date();
-        const h24 = now.getHours();
-        const min = now.getMinutes();
-        totalMins = h24 * 60 + min;
-        const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
-        timeStr = `${String(h12).padStart(2, "0")}:${String(min).padStart(2, "0")} ${h24 < 12 ? "AM" : "PM"}`;
+        const now = nowOnOperationClock(); // the operation's clock, not the device's
+        totalMins = now.minutes;
+        timeStr = now.text;
       }
     } else {
-      const now = new Date();
-      const h24 = now.getHours();
-      const min = now.getMinutes();
-      totalMins = h24 * 60 + min;
-      const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
-      timeStr = `${String(h12).padStart(2, "0")}:${String(min).padStart(2, "0")} ${h24 < 12 ? "AM" : "PM"}`;
+      const now = nowOnOperationClock(); // the operation's clock, not the device's
+      totalMins = now.minutes;
+      timeStr = now.text;
     }
     setRsAddingRow(true);
     // Store the CINs in a local variable captured by the mutation callback

@@ -201,3 +201,29 @@ describe("normalizeObservationPunctuation — Rule 3: bracket-first-mention rego
     );
   });
 });
+
+describe("normalizeObservationPunctuation — no comma inside the narrative's own words", () => {
+  it("'arrived … and parked' right after the bracket gets no comma after 'and' (real Tasmania row)", () => {
+    const row =
+      "A green BMW X5, bearing TAS registration R45R45 (Vehicle R45R45), arrived at MOSS Hotel - 39 and parked in the driveway.";
+    expect(normalizeObservationPunctuation(row)).toBe(row);
+  });
+
+  it("other keyword pairs after the bracket are left alone too", () => {
+    for (const row of [
+      "A white Ford Ranger, bearing WA registration 1ABC123 (Vehicle 1ABC123), arrived at 12 Smith Street and stopped out the front.",
+      "A grey Toyota Hilux, bearing WA registration 1XYZ999 (Vehicle 1XYZ999), exited 5 Brown Road and parked on the verge.",
+    ])
+      expect(normalizeObservationPunctuation(row)).toBe(row);
+  });
+
+  it("a real occupant description before the keyword still gets its comma", () => {
+    expect(
+      normalizeObservationPunctuation(
+        "A grey Kia, bearing WA registration 1KIA001 (Vehicle 1KIA001) SMITH driver and sole occupant arrived at 3 Lee Street."
+      )
+    ).toBe(
+      "A grey Kia, bearing WA registration 1KIA001 (Vehicle 1KIA001), SMITH driver and sole occupant, arrived at 3 Lee Street."
+    );
+  });
+});

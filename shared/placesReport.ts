@@ -351,13 +351,19 @@ export function addDaysISO(dateISO: string, days: number): string {
  */
 export function summarisePlaces(
   places: readonly PlaceRecord[],
-  opts: { sinceISO: string | null; todayISO: string }
+  opts: {
+    sinceISO: string | null;
+    todayISO: string;
+    /** Only this running sheet's visits (null / left out = every sheet). */
+    sheetId?: number | null;
+  }
 ): PlaceSummary[] {
   const newFrom = addDaysISO(opts.todayISO, -6);
   const out: PlaceSummary[] = [];
   for (const p of places) {
     const visits = p.visits
       .filter(v => (opts.sinceISO ? v.dateISO >= opts.sinceISO : true))
+      .filter(v => (opts.sheetId != null ? v.sheetId === opts.sheetId : true))
       .sort(
         (a, b) =>
           a.dateISO.localeCompare(b.dateISO) ||
@@ -385,7 +391,7 @@ export function summarisePlaces(
       visits[0].dateISO
     );
     // "New" means the very first visit on record falls in the last 7 days —
-    // judged on all of the place's visits, not just this period's.
+    // judged on all of the place's visits, not just this sheet's or period's.
     const everFirst = p.visits.reduce(
       (m, v) => (v.dateISO < m ? v.dateISO : m),
       p.visits[0].dateISO
@@ -414,6 +420,35 @@ export function summarisePlaces(
     });
   }
   return out;
+}
+
+/** The running sheets the target is recorded at places on, newest first — the
+ * choices of the report's running sheet select. */
+export function sheetsWithPlaces(places: readonly PlaceRecord[]): {
+  sheetId: number;
+  sheetTitle: string;
+  lastDateISO: string;
+}[] {
+  const bySheet = new Map<
+    number,
+    { sheetId: number; sheetTitle: string; lastDateISO: string }
+  >();
+  for (const p of places)
+    for (const v of p.visits) {
+      const seen = bySheet.get(v.sheetId);
+      if (!seen)
+        bySheet.set(v.sheetId, {
+          sheetId: v.sheetId,
+          sheetTitle: v.sheetTitle,
+          lastDateISO: v.dateISO,
+        });
+      else if (v.dateISO > seen.lastDateISO) seen.lastDateISO = v.dateISO;
+    }
+  return Array.from(bySheet.values()).sort(
+    (a, b) =>
+      b.lastDateISO.localeCompare(a.lastDateISO) ||
+      a.sheetTitle.localeCompare(b.sheetTitle)
+  );
 }
 
 export type PlaceSort = "visits" | "time" | "recent" | "first";

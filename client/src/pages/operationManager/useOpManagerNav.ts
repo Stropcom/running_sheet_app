@@ -4,6 +4,7 @@
 // before (only a few plain definitions moved earlier, never an effect); see
 // docs/features/dev-and-ops.md (Big-file plan, phase 3).
 
+import { deviceOperationTimeZone } from "@/lib/opTimeZone";
 import { toast } from "sonner";
 import { getMondayOfWeek, addWeeks } from "./weekDates";
 import type { OpManagerBasicsState } from "./useOpManagerBasics";
@@ -41,6 +42,7 @@ export function useOpManagerNav(
         promisNumber: "",
         imsNumber: "",
         investigationUnit: "",
+        timeZone: deviceOperationTimeZone(),
       });
       onCreated(result.id, trimmedName);
       toast.success(`Operation "${trimmedName}" created.`);

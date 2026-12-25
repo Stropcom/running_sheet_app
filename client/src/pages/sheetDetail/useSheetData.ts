@@ -3,6 +3,7 @@
 // useSheetData → useRowActions → useRowChecks → useRowMembers → useSheetViewState → useSheetEditing.
 // Same code in the same order as before; see docs/features/dev-and-ops.md (Big-file plan, phase 2).
 
+import { useActiveTimeZone } from "@/lib/opTimeZone";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { trpc } from "@/lib/trpc";
 import { locateTargetFromPending } from "@shared/targetPosition";
@@ -48,6 +49,10 @@ export function useSheetData(s: Pick<SheetDetailProps, "sheetIdProp">) {
     { id: sheet?.operationId ?? 0 },
     { enabled: isAuthenticated && !!sheet?.operationId }
   );
+
+  // Every time on this sheet is written on its operation's clock — "Now", new
+  // rows, card taps and "today" (client/src/lib/opTimeZone.ts).
+  useActiveTimeZone(sheet?.operationId);
 
   // Remembers this as the officer's most recent operation/sheet context —
   // used only to pre-fill the New SMEAC Briefing form, nothing else reads it.

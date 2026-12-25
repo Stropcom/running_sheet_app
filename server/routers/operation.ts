@@ -2,6 +2,10 @@ import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { COMMAND_CODES, COMMAND_LABELS } from "@shared/commands";
 import {
+  isOperationTimeZone,
+  operationTimeZoneOf,
+} from "@shared/operationTimeZone";
+import {
   filterByOperationAccess,
   invalidateAccessCache,
   operationsForUser,
@@ -80,6 +84,9 @@ export const operationRouter = router({
         /** Admins only — see the checks below. */
         command: z.enum(COMMAND_CODES).optional(),
         restricted: z.boolean().optional(),
+        /** The clock this operation's sheets are written in (an Australian
+         * zone from shared/operationTimeZone.ts); Perth when not given. */
+        timeZone: z.string().refine(isOperationTimeZone).optional(),
         /** From the offline sync: makes this create happen once (db/offlineActions.ts). */
         clientActionId: z.string().max(100).optional(),
       })
@@ -107,6 +114,7 @@ export const operationRouter = router({
             // says otherwise.
             command: input.command ?? ctx.user.command,
             restricted: input.restricted ?? false,
+            timeZone: operationTimeZoneOf(input.timeZone),
             createdBy: ctx.user.id,
           });
           if (input.restricted) {
@@ -137,6 +145,7 @@ export const operationRouter = router({
         /** Admins only — see the checks below. */
         command: z.enum(COMMAND_CODES).optional(),
         restricted: z.boolean().optional(),
+        timeZone: z.string().refine(isOperationTimeZone).optional(),
       })
     )
     .mutation(async ({ input, ctx }) => {
@@ -152,7 +161,9 @@ export const operationRouter = router({
         });
       }
       const before =
-        rest.restricted !== undefined || rest.command !== undefined
+        rest.restricted !== undefined ||
+        rest.command !== undefined ||
+        rest.timeZone !== undefined
           ? await getOperationById(id)
           : undefined;
       await updateOperation(id, rest);
@@ -161,9 +172,16 @@ export const operationRouter = router({
         before &&
         ((rest.restricted !== undefined &&
           rest.restricted !== before.restricted) ||
-          (rest.command !== undefined && rest.command !== before.command))
+          (rest.command !== undefined && rest.command !== before.command) ||
+          (rest.timeZone !== undefined && rest.timeZone !== before.timeZone))
       ) {
         const parts: string[] = [];
+        // Times already on the sheets are not converted — only new ones follow
+        // the new clock — so a change is on the record.
+        if (rest.timeZone !== undefined && rest.timeZone !== before.timeZone)
+          parts.push(
+            `time zone changed from ${before.timeZone} to ${rest.timeZone} (times already written are unchanged)`
+          );
         if (
           rest.restricted !== undefined &&
           rest.restricted !== before.restricted

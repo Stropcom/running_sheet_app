@@ -3,6 +3,7 @@
 // useMapScreen. Same code as before (only refs, callbacks and plain definitions were moved earlier,
 // never an effect); see docs/features/dev-and-ops.md (Big-file plan, phase 2).
 
+import { useActiveTimeZone } from "@/lib/opTimeZone";
 import { useMapBasics } from "./useMapBasics";
 import { useMapPanes } from "./useMapPanes";
 import { useMapPlacing } from "./useMapPlacing";
@@ -24,6 +25,10 @@ import { useMapInlineEntry } from "./useMapInlineEntry";
 export function useMapScreen() {
   const s0 = useMapBasics();
   const s1 = useMapPanes({ ...s0 });
+  // Quick Entry's "Now", dates and times use the clock of the operation whose
+  // running sheet is selected (Hobart time for a Hobart operation), not the
+  // device's — see client/src/lib/opTimeZone.ts.
+  useActiveTimeZone(s1.rsSelectedOpId);
   const s2 = useMapPlacing({ ...s0, ...s1 });
   const s3 = useMapAddressSearch({ ...s0, ...s1, ...s2 });
   const s4 = useMapData({ ...s0, ...s1, ...s2, ...s3 });

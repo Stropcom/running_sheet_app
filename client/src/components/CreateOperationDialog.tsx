@@ -11,6 +11,8 @@ import { useState } from "react";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { OperationRegionFields } from "@/components/OperationRegionFields";
+import { OperationTimeZoneField } from "@/components/OperationTimeZoneField";
+import { deviceOperationTimeZone } from "@/lib/opTimeZone";
 import { DEFAULT_COMMAND, type CommandCode } from "@shared/commands";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -41,6 +43,8 @@ export function CreateOperationDialog({
   const [ims, setIms] = useState("");
   const [unit, setUnit] = useState("");
   const [restricted, setRestricted] = useState(false);
+  // Starts on this device's own (Australian) clock, else Perth.
+  const [timeZone, setTimeZone] = useState(() => deviceOperationTimeZone());
   const { user } = useAuth();
   const isAdmin = user?.role === "admin";
   const myCommand = (user?.command as CommandCode) ?? DEFAULT_COMMAND;
@@ -75,6 +79,7 @@ export function CreateOperationDialog({
       promisNumber: promis.trim() || undefined,
       imsNumber: ims.trim() || undefined,
       investigationUnit: unit.trim() || undefined,
+      timeZone,
       // Server checks admin; only sent when ticked so a non-admin never trips it.
       ...(restricted ? { restricted: true } : {}),
     });
@@ -132,6 +137,7 @@ export function CreateOperationDialog({
               onKeyDown={e => e.key === "Enter" && handleCreate()}
             />
           </div>
+          <OperationTimeZoneField value={timeZone} onChange={setTimeZone} />
           <OperationRegionFields
             command={myCommand}
             restricted={restricted}

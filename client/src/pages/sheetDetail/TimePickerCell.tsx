@@ -1,3 +1,4 @@
+import { getActiveTimeZone, nowOnOperationClock } from "@/lib/opTimeZone";
 import { Button } from "@/components/ui/button";
 import { Clock } from "lucide-react";
 import {
@@ -9,7 +10,6 @@ import {
 } from "@/components/ui/select";
 import { useState, useCallback, useEffect, useMemo, useRef } from "react";
 import {
-  PERTH_TIME_ZONE,
   addDaysToYmd,
   formatPerthDateLabel,
   getTodayPerthYmd,
@@ -74,7 +74,7 @@ export function TimePickerCell({
     if (sheetDate) return sheetDate;
     if (!sheetCreatedAt) return getTodayPerthYmd();
     return new Intl.DateTimeFormat("en-CA", {
-      timeZone: PERTH_TIME_ZONE,
+      timeZone: getActiveTimeZone(),
       year: "numeric",
       month: "2-digit",
       day: "2-digit",
@@ -84,13 +84,12 @@ export function TimePickerCell({
   // Parse existing value into hour/minute/period; default to current time when empty
   const parsed = useMemo(() => {
     if (!value) {
-      const now = new Date();
-      const h24 = now.getHours();
-      const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+      // the operation's clock, not the device's
+      const now = nowOnOperationClock();
       return {
-        hour: String(h12),
-        minute: String(now.getMinutes()).padStart(2, "0"),
-        period: h24 < 12 ? "AM" : "PM",
+        hour: now.hour12,
+        minute: now.minute,
+        period: now.period,
       };
     }
     const m = value.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
@@ -258,12 +257,11 @@ export function TimePickerCell({
               variant="outline"
               className="h-8 text-xs px-2"
               onClick={() => {
-                const now = new Date();
-                const h24 = now.getHours();
-                const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
-                setHour(String(h12));
-                setMinute(String(now.getMinutes()).padStart(2, "0"));
-                setPeriod(h24 < 12 ? "AM" : "PM");
+                // the operation's clock, not the device's
+                const now = nowOnOperationClock();
+                setHour(now.hour12);
+                setMinute(now.minute);
+                setPeriod(now.period);
               }}
             >
               Now

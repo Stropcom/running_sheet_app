@@ -3,7 +3,8 @@
  *
  * A row made with Add Row used to arrive with no time ("Set time"), so every
  * row needed a tap before it could be used. It now arrives stamped with the
- * current Perth time — still editable like any other. Only where that is a fair
+ * current time on the operation's clock (its time zone — Perth for the older
+ * operations) — still editable like any other. Only where that is a fair
  * reading of the officer's intention: a time the caller already gave is never
  * replaced, and a sheet dated some other day (backfilled, or for tomorrow) gets
  * no time at all rather than today's clock on the wrong day. Pure rules — the
@@ -11,27 +12,24 @@
  * adding a row gets the same.
  */
 
-const PERTH = "Australia/Perth";
+import {
+  DEFAULT_OPERATION_TIME_ZONE,
+  clockIn,
+  operationTimeZoneOf,
+} from "./operationTimeZone";
 
-/** Minutes after midnight in Perth, and the Perth date, for an instant. */
-export function perthMinutesAndDate(now: Date): {
+/** Minutes after midnight and the calendar date, for an instant, on the
+ * operation's clock (`timeZone`; Perth when none is given — every operation
+ * made before time zones existed). */
+export function perthMinutesAndDate(
+  now: Date,
+  timeZone: string = DEFAULT_OPERATION_TIME_ZONE
+): {
   minutes: number;
   dateISO: string;
 } {
-  const parts = new Intl.DateTimeFormat("en-AU", {
-    timeZone: PERTH,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  }).formatToParts(now);
-  const get = (t: string) => parts.find(p => p.type === t)?.value ?? "0";
-  return {
-    minutes: (Number(get("hour")) % 24) * 60 + Number(get("minute")),
-    dateISO: `${get("year")}-${get("month")}-${get("day")}`,
-  };
+  const { minutes, dateISO } = clockIn(now, operationTimeZoneOf(timeZone));
+  return { minutes, dateISO };
 }
 
 /** "03:40 PM" — the way a row's time is written everywhere on the sheet. */
@@ -57,13 +55,18 @@ export function rowTimeForNewRow(args: {
   sheetDate?: string | null;
   time?: string;
   timeMinutes?: number;
+  /** The operation's time zone — the clock the new row is stamped from. */
+  timeZone?: string | null;
 }): RowTime {
   const given =
     (args.time !== undefined && args.time.trim() !== "") ||
     args.timeMinutes !== undefined;
   if (given)
     return { time: args.time, timeMinutes: args.timeMinutes, stamped: false };
-  const { minutes, dateISO } = perthMinutesAndDate(args.now);
+  const { minutes, dateISO } = perthMinutesAndDate(
+    args.now,
+    operationTimeZoneOf(args.timeZone)
+  );
   // A sheet for another day: no time, the officer sets it.
   if (args.sheetDate && args.sheetDate !== dateISO)
     return { time: args.time, timeMinutes: args.timeMinutes, stamped: false };

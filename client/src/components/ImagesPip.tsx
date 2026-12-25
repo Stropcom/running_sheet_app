@@ -27,9 +27,14 @@ export function ImagesPip({
   label,
   onClose,
   personPhotos,
+  operationIds,
 }: {
   label: string;
   onClose: () => void;
+  /** Only the running-sheet photos on these operations — the operation(s) the
+   * map is showing. A place's photos from other operations are on its profile,
+   * not on this operation's pin. Left out = every operation. */
+  operationIds?: number[];
   /** Hand-uploaded profile / baseball-card photos of the people living at
    * this address, shown after the running-sheet photos with the person's
    * name on the banner. Optional — without it this behaves exactly as the
@@ -52,6 +57,7 @@ export function ImagesPip({
   const { data } = trpc.attachment.byEntity.useQuery({
     category: "location",
     entityLabel: label,
+    operationIds,
   });
   const rowPhotos = (data ?? []) as Array<{
     id: number;

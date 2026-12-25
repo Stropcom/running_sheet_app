@@ -12,6 +12,7 @@ import { shortenAlreadyMentionedNames } from "@/lib/mentionAutocomplete";
 import { toast } from "sonner";
 import { cardAddressMatch } from "./addressMatch";
 import { _getTodayPerthYmd } from "./perthDates";
+import { getActiveTimeZone, nowOnOperationClock } from "@/lib/opTimeZone";
 import type { MapPanesState } from "./useMapPanes";
 import type { MapRsDraftState } from "./useMapRsDraft";
 import type { MapPlacingState } from "./useMapPlacing";
@@ -315,16 +316,11 @@ export function useMapInlineEntry(
     // inline Time picker further down) but anchored to the moment the
     // officer began speaking about the event rather than whenever WASM
     // inference happens to wrap up, which can trail by several seconds.
-    const h24 = recordingStartedAt.getHours();
-    const min = recordingStartedAt.getMinutes();
-    const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
-    const ampm = h24 < 12 ? "AM" : "PM";
-    setMapQeHour(String(h12));
-    setMapQeMinute(String(min).padStart(2, "0"));
-    setMapQePeriod(ampm);
-    setMapQeTimeOverride(
-      `${String(h12).padStart(2, "0")}:${String(min).padStart(2, "0")} ${ampm}`
-    );
+    const started = nowOnOperationClock(recordingStartedAt);
+    setMapQeHour(started.hour12);
+    setMapQeMinute(started.minute);
+    setMapQePeriod(started.period);
+    setMapQeTimeOverride(started.text);
   };
 
   const openInlineField = (label: string) => {
@@ -347,24 +343,18 @@ export function useMapInlineEntry(
   useEffect(() => {
     if (mapQeOpen && rsSelectedSheetId) {
       // Reset time picker to current time on each open
-      const now = new Date();
-      const h24 = now.getHours();
-      const min = now.getMinutes();
-      const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
-      const ampm = h24 < 12 ? "AM" : "PM";
-      setMapQeHour(String(h12));
-      setMapQeMinute(String(min).padStart(2, "0"));
-      setMapQePeriod(ampm);
-      setMapQeTimeOverride(
-        `${String(h12).padStart(2, "0")}:${String(min).padStart(2, "0")} ${ampm}`
-      );
+      const now = nowOnOperationClock(); // the operation's clock, not the device's
+      setMapQeHour(now.hour12);
+      setMapQeMinute(now.minute);
+      setMapQePeriod(now.period);
+      setMapQeTimeOverride(now.text);
       // Default date to the RS creation date (Perth) so operators don't accidentally log on the wrong day
       const selectedSheet = (rsSheetsData as any[] | undefined)?.find(
         (s: any) => s.id === rsSelectedSheetId
       );
       if (selectedSheet?.createdAt) {
         const sheetDate = new Intl.DateTimeFormat("en-CA", {
-          timeZone: "Australia/Perth",
+          timeZone: getActiveTimeZone(),
           year: "numeric",
           month: "2-digit",
           day: "2-digit",

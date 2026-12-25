@@ -46,6 +46,7 @@ import {
   leftAddressSentence,
   parkedAtCommencement,
   parkedDepartOptions,
+  soleDriverWording,
   vehicleDepartLabel,
   walkedToVehicleLabel,
 } from "@shared/vehicleCardWording";
@@ -347,6 +348,10 @@ export function QeAddressCard({ s }: { s: MapScreen }) {
                             rego: v.rego,
                             occupants,
                             placements: rsPendingPlacements ?? [],
+                          }) ??
+                          soleDriverWording({
+                            occupants,
+                            unattended: v.unattended,
                           }) ??
                           occNames
                       )

@@ -109,6 +109,28 @@ export function continuedOccupantWording(input: {
 }
 
 /**
+ * One person alone in a vehicle nobody was seen in: a vehicle found "parked and
+ * unattended", or one known only from someone walking to it and getting in. The
+ * only person ever logged in it is the one who got in, so the departure reads
+ * "HOGAN driver and sole occupant" (the DSO chip's wording) rather than a bare
+ * "HOGAN", which says nothing about who else was in it. Null when anyone else
+ * is logged in it, when the vehicle arrived with its own occupant wording (that
+ * wording stands), or when it is not known to be unattended.
+ */
+export function soleDriverWording(input: {
+  occupants: string[];
+  /** The vehicle's own row says it was parked and unattended. */
+  unattended: boolean | undefined;
+  /** No arrival row at all: known only from someone getting into it. */
+  noArrival?: boolean;
+}): string | null {
+  if (input.occupants.length !== 1) return null;
+  if (!input.unattended && !input.noArrival) return null;
+  const who = input.occupants[0].trim();
+  return who ? `${who} driver and sole occupant` : null;
+}
+
+/**
  * The "Left address" sentence: who left, and from where, stopping after "walked "
  * so the officer types the rest (the route and where to) straight on — no
  * "[route] towards [location]" placeholders to delete first. The one trailing
@@ -118,6 +140,60 @@ export function continuedOccupantWording(input: {
  */
 export function leftAddressSentence(names: string, location: string): string {
   return `${names} exited ${location} and walked `;
+}
+
+// ─── The target is not located, but vehicles are parked ─────────────────────
+// Nothing logged names him yet, yet he can only be somewhere around the
+// vehicles parked at the place — so he may walk away from it, or walk to one
+// of the vehicles. The "Not located" card offers both, so the officer taps
+// what they see instead of typing the sentence:
+//   "Walked away"     — "CORNELL exited MOSS Hotel - 39 and walked "
+//   "Tgt to R45R45"   — "CORNELL exited MOSS Hotel - 39 and walked towards
+//                        Vehicle R45R45."
+// Same sentences the "Inside" card offers, so the Target Logger reads them the
+// same way (he is then on foot / heading for the vehicle). Only a person
+// target walks; the place is where the vehicle is parked, written as the
+// officer wrote it. More than one place: "Left <place>" for each.
+
+export interface NotLocatedOption {
+  key: string;
+  label: string;
+  text: string;
+}
+
+export function notLocatedOptions(input: {
+  /** The target as the sentence names him (the surname). */
+  code: string;
+  target: TrackedTarget | null | undefined;
+  parked: { rego: string; address: string }[];
+}): NotLocatedOption[] {
+  const { code, target } = input;
+  if (!code.trim() || !target || target.kind !== "person") return [];
+  const vehicles: { rego: string; address: string }[] = [];
+  for (const v of input.parked) {
+    const rego = v.rego.trim();
+    const address = v.address.trim();
+    if (!rego || !address) continue;
+    if (vehicles.some(x => x.rego.toUpperCase() === rego.toUpperCase()))
+      continue;
+    vehicles.push({ rego, address });
+  }
+  const places: string[] = [];
+  for (const v of vehicles)
+    if (!places.some(p => samePlace(p, v.address))) places.push(v.address);
+  const options: NotLocatedOption[] = places.map(place => ({
+    key: `nl-away-${place}`,
+    label:
+      places.length === 1 ? "Walked away" : `Left ${shortAddressLabel(place)}`,
+    text: leftAddressSentence(code, place),
+  }));
+  for (const v of vehicles)
+    options.push({
+      key: `nl-tgt-${v.rego}`,
+      label: walkedToVehicleLabel(v.rego, code, target),
+      text: `${code} exited ${v.address} and walked towards Vehicle ${v.rego}.`,
+    });
+  return options;
 }
 
 // ─── At the start: vehicles already parked where the surveillance commenced ──

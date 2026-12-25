@@ -3,14 +3,11 @@
 // (see useSheetScreen.ts) and renders exactly what it rendered before. Same code; see
 // docs/features/dev-and-ops.md (Big-file plan, phase 2).
 
+import { getActiveTimeZone } from "@/lib/opTimeZone";
 import { Skeleton } from "@/components/ui/skeleton";
 import React from "react";
 import { toast } from "sonner";
-import {
-  PERTH_TIME_ZONE,
-  addDaysToYmd,
-  formatPerthDateLabel,
-} from "./perthDates";
+import { addDaysToYmd, formatPerthDateLabel } from "./perthDates";
 import { CinCertifyCell } from "./CinCertify";
 import { ObservationAttachments } from "./ObservationAttachments";
 import { TimePickerCell } from "./TimePickerCell";
@@ -145,7 +142,7 @@ export function RowsTable({ s }: { s: SheetScreen }) {
                                   day: "numeric",
                                   month: "short",
                                   year: "numeric",
-                                  timeZone: PERTH_TIME_ZONE,
+                                  timeZone: getActiveTimeZone(),
                                 })
                                 .toUpperCase();
                             }
@@ -207,7 +204,7 @@ export function RowsTable({ s }: { s: SheetScreen }) {
                                   sheetStartMs + dayOff * 86400000
                                 );
                                 return new Intl.DateTimeFormat("en-CA", {
-                                  timeZone: PERTH_TIME_ZONE,
+                                  timeZone: getActiveTimeZone(),
                                   year: "numeric",
                                   month: "2-digit",
                                   day: "2-digit",

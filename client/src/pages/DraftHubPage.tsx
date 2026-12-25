@@ -15,7 +15,7 @@
  * permanently stuck at the top of the page.
  */
 
-import { perthMinutesAndDate } from "@shared/rowTime";
+import { todayOnOperationClock } from "@/lib/opTimeZone";
 import { useEffect, useState, useCallback } from "react";
 import { useLocation } from "wouter";
 import DashboardLayout from "@/components/DashboardLayout";
@@ -121,8 +121,8 @@ export default function DraftHubPage() {
 
   // New sheet dialog
   const [showNewSheet, setShowNewSheet] = useState(false);
-  const [newSheetDate, setNewSheetDate] = useState(
-    () => perthMinutesAndDate(new Date()).dateISO
+  const [newSheetDate, setNewSheetDate] = useState(() =>
+    todayOnOperationClock()
   );
   const [newSheetOpKey, setNewSheetOpKey] = useState<string>(""); // "draft:<localId>" or "server:<id>"
   const [newSheetCins, setNewSheetCins] = useState("");
@@ -252,7 +252,7 @@ export default function DraftHubPage() {
       });
       await refreshDraftCounts();
       setShowNewSheet(false);
-      setNewSheetDate(perthMinutesAndDate(new Date()).dateISO);
+      setNewSheetDate(todayOnOperationClock());
       setNewSheetCins("");
       setNewSheetOpKey("");
       toast.success(`Sheet "${draft.title}" saved as draft`);

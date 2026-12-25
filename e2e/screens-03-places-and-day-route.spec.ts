@@ -21,11 +21,15 @@ test("Places Report lists where a target goes, by kind, with the visits behind e
     dateISO: string,
     start: number | null,
     end: number | null,
-    dwell: number | null
+    dwell: number | null,
+    sheetId = 7
   ) => ({
     placeKey: "x",
-    sheetId: 7,
-    sheetTitle: "20261022 - 701 - RAVEN (MENON)",
+    sheetId,
+    sheetTitle:
+      sheetId === 7
+        ? "20261022 - 701 - RAVEN (MENON)"
+        : "20261023 - 701 - RAVEN (MENON) night",
     rowId: 1,
     dateISO,
     startMinutes: start,
@@ -61,7 +65,7 @@ test("Places Report lists where a target goes, by kind, with the visits behind e
         visit(today, 530, 1025, 495),
       ]),
       place("62 Rokeby Road, SUBIACO", "gym", "sign", "Address 3", [
-        visit(today, 450, 505, 55),
+        visit(today, 450, 505, 55, 8),
       ]),
     ],
   };
@@ -122,6 +126,26 @@ test("Places Report lists where a target goes, by kind, with the visits behind e
   // The home evening visit has no departure logged; the list says so.
   await home.getByRole("button", { name: /Show the 1 visit/ }).click();
   await expect(home.locator("table")).toContainText("no departure logged");
+  // The Period buttons are gone: one select picks a running sheet, or all of
+  // them (the default).
+  await expect(page.getByRole("group", { name: "Period" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "30 days" })).toHaveCount(0);
+  const sheetSelect = page.getByRole("combobox", { name: "Running sheet" });
+  await expect(sheetSelect).toContainText("All running sheets");
+  await sheetSelect.click();
+  await expect(page.getByRole("option")).toHaveText([
+    "All running sheets",
+    // both sheets last had a visit today, so they fall back to title order
+    "20261022 - 701 - RAVEN (MENON)",
+    "20261023 - 701 - RAVEN (MENON) night",
+  ]);
+  // Only the places recorded on the chosen sheet are listed.
+  await page.getByRole("option", { name: /night/ }).click();
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toContainText("62 Rokeby Road");
+  await sheetSelect.click();
+  await page.getByRole("option", { name: "All running sheets" }).click();
+  await expect(rows).toHaveCount(3);
   // The PDF export reads like the page: a card for each place, with its kind,
   // its weekday bars and its visits, not a plain table.
   const popupP = page.waitForEvent("popup");

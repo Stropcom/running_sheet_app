@@ -6,6 +6,7 @@ import {
 import { useMyTeams } from "@/lib/teams";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { OperationRegionFields } from "@/components/OperationRegionFields";
+import { OperationTimeZoneField } from "@/components/OperationTimeZoneField";
 import { DEFAULT_COMMAND, type CommandCode } from "@shared/commands";
 import { trpc, trpcClient } from "@/lib/trpc";
 import { setLastActiveContext } from "@/lib/lastActiveContext";
@@ -13,8 +14,8 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import {
   buildRunningSheetTitle,
   getTargetTitleBracket,
-  perthDateISO,
 } from "@shared/runningSheetTitle";
+import { todayOnOperationClock, useActiveTimeZone } from "@/lib/opTimeZone";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -121,7 +122,7 @@ export default function OperationDetail() {
   // Create sheet state
   const [createOpen, setCreateOpen] = useState(false);
   const [newSheetDate, setNewSheetDate] = useState(() =>
-    perthDateISO(new Date())
+    todayOnOperationClock()
   );
   const [newTargetId, setNewTargetId] = useState<number | null>(null);
   const [targetMode, setTargetMode] = useState<"none" | "link">("none");
@@ -152,6 +153,7 @@ export default function OperationDetail() {
   const [editUnit, setEditUnit] = useState("");
   const [editCommand, setEditCommand] = useState<CommandCode>(DEFAULT_COMMAND);
   const [editRestricted, setEditRestricted] = useState(false);
+  const [editTimeZone, setEditTimeZone] = useState("Australia/Perth");
 
   const utils = trpc.useUtils();
 
@@ -159,6 +161,8 @@ export default function OperationDetail() {
     { id: operationId },
     { enabled: isAuthenticated && !!operationId }
   );
+  // The new-sheet date and every time on this operation use its own clock.
+  useActiveTimeZone(operationId);
 
   const { data: sheets, isLoading: sheetsLoading } =
     trpc.sheet.listByOperation.useQuery(
@@ -213,6 +217,7 @@ export default function OperationDetail() {
       setEditUnit(operation.investigationUnit ?? "");
       setEditCommand((operation.command as CommandCode) ?? DEFAULT_COMMAND);
       setEditRestricted(!!operation.restricted);
+      setEditTimeZone(operation.timeZone ?? "Australia/Perth");
     }
   }, [operation]);
 
@@ -220,7 +225,7 @@ export default function OperationDetail() {
     onSuccess: data => {
       utils.sheet.listByOperation.invalidate({ operationId });
       setCreateOpen(false);
-      setNewSheetDate(perthDateISO(new Date()));
+      setNewSheetDate(todayOnOperationClock());
       setCinList([]);
       setCinInput("");
       toast.success("Running sheet created");
@@ -351,7 +356,7 @@ export default function OperationDetail() {
 
   const handleDialogClose = (open: boolean) => {
     if (!open) {
-      setNewSheetDate(perthDateISO(new Date()));
+      setNewSheetDate(todayOnOperationClock());
       setNewTargetId(null);
       setTargetMode("none");
       setTargetSearch("");
@@ -369,6 +374,7 @@ export default function OperationDetail() {
       promisNumber: editPromis.trim() || null,
       imsNumber: editIms.trim() || null,
       investigationUnit: editUnit.trim() || null,
+      timeZone: editTimeZone,
       // Admin-only fields — only sent when an admin is editing (the server
       // rejects them from anyone else).
       ...(user?.role === "admin"
@@ -886,6 +892,11 @@ export default function OperationDetail() {
                 onChange={e => setEditUnit(e.target.value)}
               />
             </div>
+            <OperationTimeZoneField
+              value={editTimeZone}
+              onChange={setEditTimeZone}
+              note="Changing it does not convert times already written."
+            />
             <OperationRegionFields
               command={editCommand}
               restricted={editRestricted}

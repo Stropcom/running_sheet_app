@@ -368,3 +368,63 @@ test("a target with no logged position, and vehicles parked, can walk away or wa
     "CORNELL exited MOSS Hotel - 39 and walked towards Vehicle R45R45."
   );
 });
+
+test("'checked into <building>, entered the elevators' keeps them inside the building — one card, no 'the elevators' (even when the rows are read out of order)", async ({
+  page,
+}) => {
+  const cin = process.env.E2E_CIN ?? "E2E1";
+  await page.goto("/");
+  const post = async (path: string, json: unknown) => {
+    const r = await page.request.post(`/api/trpc/${path}`, { data: { json } });
+    expect(r.ok(), await r.text()).toBeTruthy();
+    return (await r.json()).result.data.json;
+  };
+  const op = await post("operation.create", {
+    name: `Checked in ${Date.now()}`,
+  });
+  const opId = op.id ?? op.operationId ?? op;
+  const today = new Date().toLocaleDateString("en-CA", {
+    timeZone: "Australia/Perth",
+  });
+  const target = await post("target.create", {
+    operationId: opId,
+    name: `HADDAD CheckedIn ${Date.now()}`,
+    firstNames: "A",
+    surname: "HADDAD",
+  });
+  const sheet = await post("sheet.create", {
+    operationId: opId,
+    targetId: target.id ?? target.targetId ?? target,
+    sheetDate: today,
+    sheetCins: [{ cin, hasImages: false, isTeamLeader: true, isAuthor: true }],
+  });
+  const sheetId = sheet.id ?? sheet.sheetId;
+  // The check-in row has a sort time; the arrival row has a time written but
+  // none to sort by, so it is read after it — the order that left a second
+  // card, "HADDAD and UM1 checked into the Crown Towers Perth · Inside the
+  // elevators", beside the real one.
+  await post("row.create", {
+    sheetId,
+    time: "07:31 AM",
+    timeMinutes: 451,
+    observation:
+      "HADDAD and UM1 checked into the Crown Towers Perth, entered the elevators, and continued out of sight.",
+  });
+  await post("row.create", {
+    sheetId,
+    time: "07:30 AM",
+    observation:
+      "Vehicle 1TDM414, HADDAD driver and UM1 front passenger, arrived at Crown Towers Perth, BURSWOOD WA (Crown Towers Perth) and stopped in the valet parking.\n\nHADDAD and UM1 exited the vehicle, entered Crown Towers Perth and continued out of sight.",
+  });
+  await page.goto(`/sheet/${sheetId}`);
+  await page.getByText("Target Logger", { exact: true }).first().click();
+
+  // They are inside the building (on the parked vehicle's card, as in the
+  // owner's sheet) — and only there.
+  await expect(page.getByText(/inside the address/i).first()).toBeVisible();
+  await expect(page.getByText(/Inside the elevators/)).toHaveCount(0);
+  // The only "checked into" on the page is the officer's own row.
+  await expect(
+    page.getByText("checked into the Crown Towers Perth")
+  ).toHaveCount(1);
+});

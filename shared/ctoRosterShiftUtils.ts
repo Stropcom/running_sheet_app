@@ -91,8 +91,33 @@ export function shiftsRemainingThisYear<T extends { shiftDate: string }>(
   shifts: readonly T[],
   todayISO: string
 ): T[] {
-  const yearEnd = `${todayISO.slice(0, 4)}-12-31`;
-  return shifts.filter(s => s.shiftDate >= todayISO && s.shiftDate <= yearEnd);
+  return shiftsForYearFromToday(shifts, Number(todayISO.slice(0, 4)), todayISO);
+}
+
+/**
+ * The shifts of one calendar year, counted from the current date: from today
+ * for this year, from 1 January for a later year (all of it is ahead of today),
+ * to 31 December. A year that is already over has nothing.
+ */
+export function shiftsForYearFromToday<T extends { shiftDate: string }>(
+  shifts: readonly T[],
+  year: number,
+  todayISO: string
+): T[] {
+  const yearStart = `${year}-01-01`;
+  const from = todayISO > yearStart ? todayISO : yearStart;
+  const yearEnd = `${year}-12-31`;
+  return shifts.filter(s => s.shiftDate >= from && s.shiftDate <= yearEnd);
+}
+
+/** The years My Shifts has figures for: this calendar year and every later
+ * year the roster runs into (2026 and 2027 while it ends on 31 Dec 2027). */
+export function figureYears(todayISO: string, rosterEndISO: string): number[] {
+  const first = Number(todayISO.slice(0, 4));
+  const last = Number(rosterEndISO.slice(0, 4));
+  const out: number[] = [];
+  for (let y = first; y <= last; y++) out.push(y);
+  return out.length ? out : [first];
 }
 
 export const ROSTER_START = "2026-05-18";

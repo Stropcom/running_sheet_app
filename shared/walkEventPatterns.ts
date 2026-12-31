@@ -297,6 +297,10 @@ export function cleanWalkerNames(raw: string): string {
   return (
     raw
       .replace(/\s*,?\s*(?:and\s+)?(?:then\s+)?\b(?:exited|walked)\b.*$/i, "")
+      // "HADDAD and UM1 checked into the Crown Towers Perth, entered the
+      // elevators …": checking in is something they did, not part of who they
+      // are (see checkedInPlace for where it puts them).
+      .replace(/\s*,?\s*(?:and\s+)?(?:then\s+)?\bchecked\s+in(?:to)?\b.*$/i, "")
       // "SANTOS, carrying the package, exited …": the carrying / holding /
       // wearing clause is not part of who it is — only the names are.
       .replace(/\s*,\s*[a-z]+ing\b[^,]*/g, "")
@@ -304,6 +308,20 @@ export function cleanWalkerNames(raw: string): string {
       .replace(/[\s,]+$/, "")
       .trim()
   );
+}
+
+/**
+ * The place a sentence's walkers checked in to, from the text before "entered":
+ * "HADDAD and UM1 checked into the Crown Towers Perth," → "Crown Towers Perth".
+ * Checking in is getting into the building, so they are inside it before any
+ * lift, lobby or room they go on to — whatever was logged before. Only a named
+ * place (it starts with a capital or a number); a bare "checked in" names none.
+ */
+export function checkedInPlace(raw: string): string | null {
+  const m = raw.match(
+    /\b[cC]hecked\s+in(?:to|\s+at)\s+(?:[tT]he\s+)?([A-Z0-9][^,.\n]*?)\s*,?\s*$/
+  );
+  return m ? m[1].trim() : null;
 }
 
 /** A location written as a full address ("13 Denford Street, KENWICK WA
@@ -1315,6 +1333,10 @@ export function scanWalkEvents(rows: WalkScanRow[]): {
     const directMatch = text.match(PERSON_ENTER_PATTERN);
     if (directMatch && !isVehicleSubject(directMatch[1])) {
       const walkers = cleanWalkerNames(directMatch[1]);
+      // "… checked into the Crown Towers Perth, entered the elevators …": inside
+      // the building first, so the lift is a part of it (shared/insideAreas.ts).
+      const checkedIn = checkedInPlace(directMatch[1]);
+      if (checkedIn) record(walkers, bracketLabelOrSelf(checkedIn), "");
       record(
         withCompanions(
           walkers,
@@ -1339,6 +1361,8 @@ export function scanWalkEvents(rows: WalkScanRow[]): {
         }
       } else {
         const walkers = cleanWalkerNames(anyEnter[1]);
+        const checkedIn = checkedInPlace(anyEnter[1]);
+        if (checkedIn) record(walkers, bracketLabelOrSelf(checkedIn), "");
         record(
           withCompanions(
             walkers,

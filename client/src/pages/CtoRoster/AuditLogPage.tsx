@@ -52,6 +52,13 @@ const ACTION_META: Record<
     icon: Copy,
     color: "bg-cyan-100 text-cyan-700 border-cyan-200",
   },
+  // Fill ahead: a team's base shift pattern continued into a new stretch of the
+  // roster (only days with no shift); the dates and team are in the detail.
+  continue_pattern: {
+    label: "Fill Ahead",
+    icon: Layers,
+    color: "bg-teal-100 text-teal-700 border-teal-200",
+  },
   add_member: {
     label: "Add Member",
     icon: UserPlus,
@@ -378,6 +385,7 @@ export default function AuditLogPage() {
               "upsert_shift",
               "bulk_update",
               "bulk_copy",
+              "continue_pattern",
               "add_member",
               "delete_member",
               "change_team",

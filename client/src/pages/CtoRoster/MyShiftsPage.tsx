@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { CalendarDays, Clock, TrendingUp, ChevronLeft, ChevronRight, PhoneCall, Plane, GraduationCap, Bell, BellOff } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { toast } from "sonner";
-import { SHIFT_LABELS, SHIFT_TIMES, shiftClass, ON_DUTY_CODES, ON_CALL_CODES, ROSTER_START, ROSTER_END, shiftsRemainingThisYear } from "@shared/ctoRosterShiftUtils";
+import { SHIFT_LABELS, SHIFT_TIMES, shiftClass, ON_DUTY_CODES, ON_CALL_CODES, ROSTER_START, ROSTER_END, shiftsForYearFromToday, figureYears } from "@shared/ctoRosterShiftUtils";
 import {
   format, parseISO, isBefore, isToday, startOfToday,
   startOfMonth, endOfMonth, eachDayOfInterval,
@@ -62,14 +62,22 @@ export default function MyShiftsPage() {
     return m;
   }, [shifts]);
 
+  // The year the figures are for: this year (from today) or a later year the
+  // roster runs into (from 1 January), counted from the current date.
+  const todayYmd = format(today, "yyyy-MM-dd");
+  const years = figureYears(todayYmd, ROSTER_END);
+  const [pickedYear, setPickedYear] = useState<number | null>(null);
+  const figureYear =
+    pickedYear !== null && years.includes(pickedYear) ? pickedYear : years[0];
+
   const { stats } = useMemo(() => {
     if (!shifts) return { stats: { onDuty: 0, rest: 0, leave: 0, onCall: 0, deployment: 0, training: 0, total: 0 } };
     const todayStr = format(today, "yyyy-MM-dd");
     // From today to the end of the current calendar year (see
     // shiftsRemainingThisYear): a shift already worked shouldn't keep
     // inflating today's count, and next year's shifts are next year's figures.
-    const sorted = shiftsRemainingThisYear(shifts, todayStr).sort((a, b) =>
-      a.shiftDate.localeCompare(b.shiftDate)
+    const sorted = shiftsForYearFromToday(shifts, figureYear, todayStr).sort(
+      (a, b) => a.shiftDate.localeCompare(b.shiftDate)
     );
     const stats = {
       onDuty:     sorted.filter(s => MY_SHIFTS_ON_DUTY_CODES.has(s.shiftCode)).length,
@@ -83,7 +91,7 @@ export default function MyShiftsPage() {
       total:      sorted.length,
     };
     return { stats };
-  }, [shifts, today]);
+  }, [shifts, today, figureYear]);
 
   // Calendar grid days
   const calDays = useMemo(() => {
@@ -143,8 +151,35 @@ export default function MyShiftsPage() {
         </div>
 
         {/* ── Compact stats grid ──────────────────────────────────────────────── */}
+        {years.length > 1 && (
+          <div
+            className="grid gap-1.5 mb-1.5"
+            style={{ gridTemplateColumns: `repeat(${years.length}, 1fr)` }}
+            role="group"
+            aria-label="Year for the figures"
+          >
+            {years.map(y => (
+              <button
+                key={y}
+                type="button"
+                aria-pressed={y === figureYear}
+                onClick={() => setPickedYear(y)}
+                className={cn(
+                  "h-8 rounded-lg border text-xs font-medium transition-colors",
+                  y === figureYear
+                    ? "bg-primary text-primary-foreground border-primary"
+                    : "border-border text-muted-foreground hover:bg-muted"
+                )}
+              >
+                {y}
+              </button>
+            ))}
+          </div>
+        )}
         <p className="text-xs text-muted-foreground mb-1.5">
-          Figures: today to 31 Dec {format(today, "yyyy")}
+          {figureYear === years[0]
+            ? `Figures: today to 31 Dec ${figureYear}`
+            : `Figures: 1 Jan to 31 Dec ${figureYear}`}
         </p>
         <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2 mb-5">
           {[

@@ -13,6 +13,10 @@ import {
   createSheetRow,
   deactivateAllCertificationsForRow,
   deleteSheetRow,
+  beginSealedChange,
+  recordSealedChange,
+  recordRowDeleted,
+  recordQuietly,
   getCertificationsByRowIds,
   getMembersByRowIds,
   getRowById,
@@ -494,6 +498,10 @@ export const rowRouter = router({
           message: "Row is locked. Uncertify to edit.",
         });
       const { id, ...data } = input;
+      // A row that has been certified before is on the record: what it said
+      // before this save is kept (edits to a row never certified are free).
+      const sealedBefore =
+        row.sealedAt != null ? await beginSealedChange(id) : null;
       // A half-signed row that is edited loses its signatures: what the
       // officers signed is no longer what the row says. (A locked row can't
       // be edited at all, so this only meets rows still being signed.) Only a
@@ -538,6 +546,15 @@ export const rowRouter = router({
         details: `Row updated`,
         createdAt: Date.now(),
       });
+      if (sealedBefore)
+        await recordQuietly("edit", () =>
+          recordSealedChange(
+            id,
+            { userId: ctx.user.id, cin: ctx.user.cin ?? "Unknown" },
+            "amended",
+            sealedBefore
+          )
+        );
       if (gainsContinuedVia) {
         const tvRowId = await insertTravelledViaRow({
           sheetId: row.sheetId,
@@ -569,7 +586,17 @@ export const rowRouter = router({
       await guardActiveSheet(row.sheetId);
       if (row.isLocked)
         throw new TRPCError({ code: "FORBIDDEN", message: "Row is locked." });
+      // A row certified before is kept on the record in full before it goes.
+      const sealedBefore =
+        row.sealedAt != null ? await beginSealedChange(input.id) : null;
       await deleteSheetRow(input.id);
+      if (sealedBefore)
+        await recordQuietly("deletion", () =>
+          recordRowDeleted(sealedBefore, {
+            userId: ctx.user.id,
+            cin: ctx.user.cin ?? "Unknown",
+          })
+        );
       await createAuditLog({
         sheetId: row.sheetId,
         rowId: input.id,

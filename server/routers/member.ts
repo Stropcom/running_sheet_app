@@ -7,6 +7,9 @@ import {
   getAllUsers,
   getMembersByRowIds,
   getRowById,
+  beginSealedChange,
+  recordSealedChange,
+  recordQuietly,
   removeRowMember,
   reorderRowMembers,
   reconcileRowPhotoMemberLinks,
@@ -40,6 +43,8 @@ export const memberRouter = router({
           });
         }
       }
+      const sealedBefore =
+        row.sealedAt != null ? await beginSealedChange(input.rowId) : null;
       // Assign sortOrder = current max + 1 so new entries go to the bottom
       const existingMembers = await getMembersByRowIds([input.rowId]);
       const maxOrder = existingMembers.reduce(
@@ -51,6 +56,15 @@ export const memberRouter = router({
         memberName: cinUpper,
         sortOrder: maxOrder + 1,
       });
+      if (sealedBefore)
+        await recordQuietly("people change", () =>
+          recordSealedChange(
+            input.rowId,
+            { userId: ctx.user.id, cin: ctx.user.cin ?? "Unknown" },
+            "amended",
+            sealedBefore
+          )
+        );
       if (cinUpper !== SPACER) {
         await createAuditLog({
           sheetId: row.sheetId,
@@ -116,7 +130,18 @@ export const memberRouter = router({
           code: "BAD_REQUEST",
           message: "That order includes a CIN that is not on this row.",
         });
+      const sealedBefore =
+        row.sealedAt != null ? await beginSealedChange(input.rowId) : null;
       await reorderRowMembers(input.rowId, input.orderedIds);
+      if (sealedBefore)
+        await recordQuietly("people change", () =>
+          recordSealedChange(
+            input.rowId,
+            { userId: ctx.user.id, cin: ctx.user.cin ?? "Unknown" },
+            "amended",
+            sealedBefore
+          )
+        );
       return { success: true };
     }),
 
@@ -141,7 +166,18 @@ export const memberRouter = router({
           code: "NOT_FOUND",
           message: "That CIN is not on this row.",
         });
+      const sealedBefore =
+        row.sealedAt != null ? await beginSealedChange(input.rowId) : null;
       await removeRowMember(input.id);
+      if (sealedBefore)
+        await recordQuietly("people change", () =>
+          recordSealedChange(
+            input.rowId,
+            { userId: ctx.user.id, cin: ctx.user.cin ?? "Unknown" },
+            "amended",
+            sealedBefore
+          )
+        );
       await createAuditLog({
         sheetId: row.sheetId,
         rowId: input.rowId,

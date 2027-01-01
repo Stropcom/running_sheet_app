@@ -23,6 +23,7 @@ import {
   operationTargetLinks,
   customMapMarkers,
   rsMappingWaypoints,
+  rowHistory,
 } from "../../drizzle/schema";
 
 import {
@@ -565,6 +566,9 @@ export async function deleteRunningSheet(id: number) {
   await db.delete(sheetIntelLines).where(eq(sheetIntelLines.sheetId, id));
   // Delete audit logs for this sheet (retained for accountability until sheet is permanently deleted)
   await db.delete(auditLogs).where(eq(auditLogs.sheetId, id));
+  // The row history (court record of changes after certification) goes with the
+  // sheet, as the audit log does: a sheet is only ever purged on purpose.
+  await db.delete(rowHistory).where(eq(rowHistory.sheetId, id));
   // Delete RS mapping waypoint overrides for this sheet
   await db.delete(rsMappingWaypoints).where(eq(rsMappingWaypoints.sheetId, id));
   await db.delete(runningSheets).where(eq(runningSheets.id, id));
@@ -1242,6 +1246,22 @@ async function attachRowSummaries<T extends { rowId: number | null }>(
         : null,
     };
   });
+}
+
+/** Has this sheet ever had an audit entry of this kind? (e.g. a Summary that
+ * was completed at some point — edits after it is reopened are then recorded.) */
+export async function hasAuditAction(
+  sheetId: number,
+  action: InsertAuditLog["action"]
+): Promise<boolean> {
+  const db = await getDb();
+  if (!db) return false;
+  const rows = await db
+    .select({ id: auditLogs.id })
+    .from(auditLogs)
+    .where(and(eq(auditLogs.sheetId, sheetId), eq(auditLogs.action, action)))
+    .limit(1);
+  return rows.length > 0;
 }
 
 export async function getAuditLogsBySheet(sheetId: number, limit = 200) {

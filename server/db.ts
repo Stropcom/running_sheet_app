@@ -6,6 +6,19 @@
 export { withDedicatedConnection, getDb } from "./db/core";
 export { runOnce } from "./db/offlineActions";
 export {
+  beginSealedChange,
+  recordSealedChange,
+  recordRowCertified,
+  recordRowDeleted,
+  recordQuietly,
+  getRowHistoryBySheet,
+  checkHistoryChain,
+  snapshotRow,
+  appendRowHistory,
+  sha256Hex,
+  type HistoryActor,
+} from "./db/rowHistory";
+export {
   getUserByUsername,
   getUserById,
   getUserByCin,
@@ -106,6 +119,7 @@ export {
   createAuditLog,
   getAuditLogsBySheet,
   getAllAuditLogs,
+  hasAuditAction,
 } from "./db/operations";
 export {
   createRowAttachment,
@@ -333,6 +347,7 @@ export {
   computeSheetSummaryVehicles,
   isPureTravelledViaRow,
   getSheetSummaryEntries,
+  getSheetSummaryEntryById,
   addManualSheetSummaryEntry,
   updateSheetSummaryEntry,
   setSheetSummaryEntryTime,

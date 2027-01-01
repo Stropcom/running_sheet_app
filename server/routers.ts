@@ -13,6 +13,7 @@ import { notificationsRouter } from "./routers/notifications";
 import { smeacBriefingRouter } from "./routers/smeacBriefing";
 import { ucoGuideRouter } from "./routers/ucoGuide";
 import { auditLogRouter } from "./routers/auditLog";
+import { rowHistoryRouter } from "./routers/rowHistory";
 import { exportRouter } from "./routers/export";
 import { adminRouter } from "./routers/admin";
 import { usersRouter } from "./routers/users";
@@ -62,6 +63,7 @@ export const appRouter = router({
   smeacBriefing: smeacBriefingRouter,
   ucoGuide: ucoGuideRouter,
   auditLog: auditLogRouter,
+  rowHistory: rowHistoryRouter,
   export: exportRouter,
   admin: adminRouter,
   users: usersRouter,

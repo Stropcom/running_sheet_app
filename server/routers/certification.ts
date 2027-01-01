@@ -12,6 +12,10 @@ import {
   getMembersByRowIds,
   getRowById,
   setRowLocked,
+  beginSealedChange,
+  recordSealedChange,
+  recordRowCertified,
+  recordQuietly,
 } from "../db";
 
 import {
@@ -86,7 +90,15 @@ export const certificationRouter = router({
         rowMembers.length > 0 &&
         rowMembers.every(m => activeCerts.some(c => c.memberId === m.id));
 
-      if (allCertified) await setRowLocked(input.rowId, true);
+      if (allCertified) {
+        await setRowLocked(input.rowId, true);
+        await recordQuietly("certification", () =>
+          recordRowCertified(input.rowId, {
+            userId: ctx.user.id,
+            cin: certifierCIN,
+          })
+        );
+      }
 
       await createAuditLog({
         sheetId: row.sheetId,
@@ -159,7 +171,15 @@ export const certificationRouter = router({
           realMembers.every(m =>
             rowCerts.some(c => c.memberId === m.id && c.isActive)
           );
-        if (allCertified) await setRowLocked(member.rowId, true);
+        if (allCertified) {
+          await setRowLocked(member.rowId, true);
+          await recordQuietly("certification", () =>
+            recordRowCertified(member.rowId, {
+              userId: ctx.user.id,
+              cin: certifierCIN,
+            })
+          );
+        }
 
         const row = await getRowById(member.rowId);
         if (row) {
@@ -209,10 +229,21 @@ export const certificationRouter = router({
           });
       }
 
+      const certifierCIN = ctx.user.cin ?? ctx.user.username ?? "Unknown";
+      // A row certified before is on the record from here on: what was signed
+      // is captured just before the signature comes off.
+      const sealedBefore = await beginSealedChange(input.rowId);
       await deactivateCertification(input.rowId, input.memberId);
       await setRowLocked(input.rowId, false);
-
-      const certifierCIN = ctx.user.cin ?? ctx.user.username ?? "Unknown";
+      if (sealedBefore)
+        await recordQuietly("unlock", () =>
+          recordSealedChange(
+            input.rowId,
+            { userId: ctx.user.id, cin: certifierCIN },
+            row.isLocked ? "unlocked" : "signature_removed",
+            sealedBefore
+          )
+        );
       await createAuditLog({
         sheetId: row.sheetId,
         rowId: input.rowId,
@@ -250,10 +281,19 @@ export const certificationRouter = router({
           });
       }
 
+      const certifierCIN = ctx.user.cin ?? ctx.user.username ?? "Unknown";
+      const sealedBefore = await beginSealedChange(input.rowId);
       await deactivateAllCertificationsForRow(input.rowId);
       await setRowLocked(input.rowId, false);
-
-      const certifierCIN = ctx.user.cin ?? ctx.user.username ?? "Unknown";
+      if (sealedBefore)
+        await recordQuietly("unlock", () =>
+          recordSealedChange(
+            input.rowId,
+            { userId: ctx.user.id, cin: certifierCIN },
+            row.isLocked ? "unlocked" : "signature_removed",
+            sealedBefore
+          )
+        );
       await createAuditLog({
         sheetId: row.sheetId,
         rowId: input.rowId,

@@ -749,3 +749,28 @@ the last week came from DigitalOcean-range addresses (the web console). Still to
 check in the control panels: managed-database Trusted sources and daily backups, the
 cloud firewall, two-factor sign-in on the DigitalOcean and Apple accounts, who gets
 the alerts, and whether a copy of the vault key is kept off the server.
+
+## Row history hardening — stop anyone editing audit entries in the database (2027-01-01)
+
+The app only ever **adds** to `audit_logs` and `row_history` (and deletes a sheet's entries when the sheet is
+permanently purged); it never edits an entry. Two triggers make the database refuse any `UPDATE` of an entry,
+so an edit made with the app's own database login or a raw SQL session fails. Run once, as the database admin
+(root), on the `runlog` database — it is **not** in a migration because creating a trigger needs the TRIGGER
+privilege and a deploy must not fail for lack of it:
+
+```sql
+CREATE TRIGGER row_history_no_update BEFORE UPDATE ON row_history
+  FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'row_history entries cannot be changed';
+CREATE TRIGGER audit_logs_no_update BEFORE UPDATE ON audit_logs
+  FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'audit_logs entries cannot be changed';
+```
+
+Checked locally (MariaDB): `UPDATE audit_logs SET …` → `ERROR 1644 (45000) audit_logs entries cannot be changed`;
+the whole app (certify, edit, photos, history page, smoke tests) works with the triggers on. **Limits, say so
+plainly in court:** a database admin can drop a trigger, and deleting entries from the very end of a sheet's chain
+cannot be seen from the database alone. So: (1) keep the app's login out of the admin/root role if it is not
+already separate; (2) when a sheet goes to court, print the **Sheet history** and keep the page with the
+"checksum of the last entry" with the exhibit (or email it to the officer in charge) — a later print with a
+different checksum, or a "History check FAILED" banner, shows the record was altered. The owner-only **Zero
+data** tool clears both tables (`DELETE`, not `UPDATE`), as before — it is for test data only.
+

@@ -26,6 +26,7 @@ import {
   FileText,
   Trash2,
   Download,
+  History,
 } from "lucide-react";
 import { useState } from "react";
 import { format } from "date-fns";
@@ -271,16 +272,28 @@ export default function AuditLogPage() {
               Complete record of all certifications, edits, and system events
             </p>
           </div>
-          {filtered && filtered.length > 0 && selectedSheetId !== "all" && (
-            <Button
-              size="sm"
-              variant="outline"
-              className="gap-2"
-              onClick={handleExportPDF}
-            >
-              <Download className="w-4 h-4" />
-              Export PDF
-            </Button>
+          {selectedSheetId !== "all" && sheetIdNum !== null && (
+            <div className="grid grid-cols-2 gap-2">
+              <Button
+                size="sm"
+                variant="outline"
+                className="gap-2"
+                onClick={() => setLocation(`/sheet-history/${sheetIdNum}`)}
+              >
+                <History className="w-4 h-4" />
+                Sheet history
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                className="gap-2"
+                disabled={!filtered || filtered.length === 0}
+                onClick={handleExportPDF}
+              >
+                <Download className="w-4 h-4" />
+                Export PDF
+              </Button>
+            </div>
           )}
         </div>
 

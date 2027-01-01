@@ -86,6 +86,12 @@ vi.mock("./db", () => ({
   deactivateAllCertificationsForRow: vi.fn().mockResolvedValue(undefined),
   createAuditLog: vi.fn().mockResolvedValue(undefined),
   getAuditLogsBySheet: vi.fn().mockResolvedValue([]),
+  // Row history (court record) — a row that was never certified records nothing.
+  beginSealedChange: vi.fn().mockResolvedValue(null),
+  recordSealedChange: vi.fn().mockResolvedValue(undefined),
+  recordRowCertified: vi.fn().mockResolvedValue(undefined),
+  recordRowDeleted: vi.fn().mockResolvedValue(undefined),
+  recordQuietly: vi.fn(async (_what: string, fn: () => Promise<void>) => fn()),
   getAllAuditLogs: vi.fn().mockResolvedValue([]),
   getAllUsers: vi.fn().mockResolvedValue([]),
   listTeams: vi.fn().mockResolvedValue([]),

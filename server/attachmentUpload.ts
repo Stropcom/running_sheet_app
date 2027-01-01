@@ -13,6 +13,10 @@ import {
   getRowById,
   getRunningSheetById,
   setAttachmentFaceCount,
+  beginSealedChange,
+  recordSealedChange,
+  recordQuietly,
+  sha256Hex,
 } from "./db";
 
 // Best-effort, silent, fully on-device (RetinaFace — no network call, see
@@ -139,6 +143,10 @@ export async function processAttachmentUpload(params: {
 
   const { buffer, mimeType } = await normalizeAndValidateImage(params);
 
+  // A photo added to a row that has been certified before is on the record
+  // (row history): the row as it was, then with the photo and its fingerprint.
+  const sealedBefore =
+    row.sealedAt != null ? await beginSealedChange(row.id) : null;
   const ext = mimeType.split("/")[1];
   const keyBase = `row-attachments/sheet-${row.sheetId}/row-${row.id}/${Date.now()}.${ext}`;
   const { key, url } = await storagePut(keyBase, buffer, mimeType);
@@ -151,7 +159,17 @@ export async function processAttachmentUpload(params: {
     caption: params.caption,
     uploadedBy: params.userId,
     uploadedByCIN: params.userCIN,
+    sha256: sha256Hex(buffer),
   });
+  if (sealedBefore)
+    await recordQuietly("photo added", () =>
+      recordSealedChange(
+        row.id,
+        { userId: params.userId, cin: params.userCIN ?? "Unknown" },
+        "photo_added",
+        sealedBefore
+      )
+    );
   await createAuditLog({
     sheetId: row.sheetId,
     rowId: row.id,
@@ -226,6 +244,8 @@ export async function processManualAttachmentUpload(params: {
 
   const { buffer, mimeType } = await normalizeAndValidateImage(params);
 
+  const sealedBefore =
+    row && row.sealedAt != null ? await beginSealedChange(row.id) : null;
   const ext = mimeType.split("/")[1];
   const keyBase = `manual-uploads/operation-${params.operationId}/${Date.now()}.${ext}`;
   const { key, url } = await storagePut(keyBase, buffer, mimeType);
@@ -239,7 +259,17 @@ export async function processManualAttachmentUpload(params: {
     caption: params.caption,
     uploadedBy: params.userId,
     uploadedByCIN: params.userCIN,
+    sha256: sha256Hex(buffer),
   });
+  if (row && sealedBefore)
+    await recordQuietly("photo added", () =>
+      recordSealedChange(
+        row.id,
+        { userId: params.userId, cin: params.userCIN ?? "Unknown" },
+        "photo_added",
+        sealedBefore
+      )
+    );
   await createAuditLog({
     sheetId: 0,
     rowId: params.rowId ?? 0,

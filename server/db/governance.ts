@@ -1173,6 +1173,19 @@ export async function deleteSheetSummaryEntry(id: number): Promise<void> {
     .where(eq(sheetSummaryEntries.id, id));
 }
 
+export async function getSheetSummaryEntryById(
+  id: number
+): Promise<SheetSummaryEntry | null> {
+  const db = await getDb();
+  if (!db) return null;
+  const [row] = await db
+    .select()
+    .from(sheetSummaryEntries)
+    .where(eq(sheetSummaryEntries.id, id))
+    .limit(1);
+  return row ?? null;
+}
+
 /** Previously-used IO/Intel support names for the same Operation, for the Summary tab's autocomplete. */
 export async function getSheetSummarySupportHistory(
   operationId: number,

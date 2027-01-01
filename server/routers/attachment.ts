@@ -32,6 +32,9 @@ import { protectedProcedure, router } from "../_core/trpc";
 import {
   createAuditLog,
   getRowById,
+  beginSealedChange,
+  recordSealedChange,
+  recordQuietly,
   getLinkedOperationsForTarget,
   getAttachmentsByRowIds,
   getAttachmentById,
@@ -170,11 +173,25 @@ export const attachmentRouter = router({
           ? await getRowById(attachment.rowId)
           : undefined;
       await guardAttachmentRowUnlocked(input.id);
+      // A photo taken off a row that has been certified before stays on the
+      // record: the row as it was (with the photo, its file and fingerprint),
+      // then without it. (The file itself is never deleted from storage.)
+      const sealedBefore =
+        row && row.sealedAt != null ? await beginSealedChange(row.id) : null;
       // Soft-delete — goes to the Recycle Bin for 7 days before purge
       await softDeleteAttachment(
         input.id,
         ctx.user.cin ?? ctx.user.username ?? "Unknown"
       );
+      if (row && sealedBefore)
+        await recordQuietly("photo withdrawn", () =>
+          recordSealedChange(
+            row.id,
+            { userId: ctx.user.id, cin: ctx.user.cin ?? "Unknown" },
+            "photo_withdrawn",
+            sealedBefore
+          )
+        );
       if (row) {
         await createAuditLog({
           sheetId: row.sheetId,

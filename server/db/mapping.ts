@@ -1491,7 +1491,9 @@ export async function backfillGoogleAddressesInObservations(): Promise<{
     .select({ id: sheetRows.id, observation: sheetRows.observation })
     .from(sheetRows)
     .where(
-      sql`${sheetRows.observation} IS NOT NULL AND ${sheetRows.observation} != ''`
+      // Never a row that is locked or has been certified: its text is the
+      // record (see row history).
+      sql`${sheetRows.observation} IS NOT NULL AND ${sheetRows.observation} != '' AND ${sheetRows.isLocked} = 0 AND ${sheetRows.sealedAt} IS NULL`
     );
 
   let updated = 0;

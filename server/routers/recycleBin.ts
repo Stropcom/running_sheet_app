@@ -4,6 +4,11 @@ import { filterByOperationAccess, toAccessUser } from "../operationAccess";
 import { protectedProcedure, router } from "../_core/trpc";
 import {
   createAuditLog,
+  getAttachmentById,
+  getRowById,
+  beginSealedChange,
+  recordSealedChange,
+  recordQuietly,
   deleteOperation,
   deleteRunningSheet,
   deleteTarget,
@@ -136,8 +141,26 @@ export const recycleBinRouter = router({
       else if (input.type === "sheet") await reinstateSheet(input.id);
       else if (input.type === "map_marker")
         await reinstateCustomMarker(input.id);
-      else if (input.type === "attachment") await reinstateAttachment(input.id);
-      else if (input.type === "smeac_briefing")
+      else if (input.type === "attachment") {
+        // A photo put back on a row that has been certified before is on the
+        // record (row history), like one added.
+        const att = await getAttachmentById(input.id);
+        const row =
+          att?.rowId != null ? await getRowById(att.rowId) : undefined;
+        const sealedBefore =
+          row && row.sealedAt != null ? await beginSealedChange(row.id) : null;
+        await reinstateAttachment(input.id);
+        if (row && sealedBefore)
+          await recordQuietly("photo restored", () =>
+            recordSealedChange(
+              row.id,
+              { userId: ctx.user.id, cin: ctx.user.cin ?? "Unknown" },
+              "photo_added",
+              sealedBefore,
+              "Photo put back from the Recycle Bin"
+            )
+          );
+      } else if (input.type === "smeac_briefing")
         await reinstateSmeacBriefing(input.id);
       else if (input.type === "uco_guide")
         await reinstateUcoGuideBriefing(input.id);

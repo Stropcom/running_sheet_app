@@ -19,6 +19,7 @@ import Home from "./pages/Home";
 import OperationDetail from "./pages/OperationDetail";
 import SheetDetail from "./pages/SheetDetail";
 import AuditLogPage from "./pages/AuditLogPage";
+import SheetHistoryPage from "./pages/SheetHistoryPage";
 import AdminPage from "./pages/AdminPage";
 import AdminUserProfilePage from "./pages/AdminUserProfilePage";
 import LoginPage from "./pages/LoginPage";
@@ -355,6 +356,7 @@ function Router() {
         component={GatedWeeklyTaskingReportPage}
       />
       <Route path="/audit" component={AuditLogPage} />
+      <Route path="/sheet-history/:sheetId" component={SheetHistoryPage} />
       <Route path="/admin" component={AdminPage} />
       <Route path="/admin/users/:id" component={AdminUserProfilePage} />
       <Route path="/administration/smeac" component={SmeacBriefingListPage} />

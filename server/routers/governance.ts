@@ -17,9 +17,29 @@ import {
   upsertSheetSummary,
   completeSheetSummary,
   reopenSheetSummary,
+  createAuditLog,
 } from "../db";
 import { assertCanCompleteSummary } from "./_helpers";
 import { stampImagerySaved } from "@shared/imageryStamp";
+import { describeChanges, imageryEntriesText } from "@shared/auditChanges";
+
+// A tick that was never set reads as "no".
+const yesNo = (v: unknown) => (v ? "yes" : "no");
+
+// What each governance field is called in the audit log.
+const GOVERNANCE_LABELS: Record<string, string> = {
+  dueDate: "Due date",
+  summaryNotification: "Summary complete",
+  sentToIO: "Sent to IO",
+  linked: "Linked",
+  savedInOpFolder: "Saved in operation folder",
+  savedInInvestigatorTransferDrive: "Saved in investigator transfer drive",
+  imageryTaken: "Imagery taken",
+  coverPage: "Cover page",
+  sheetCell: "Sheet cell",
+  notes: "Notes",
+  imageryEntries: "Imagery entries",
+};
 
 /** RS Governance Folder */
 export const governanceRouter = router({
@@ -190,11 +210,43 @@ export const governanceRouter = router({
           name: userName,
         });
       }
+      const before = await getGovernanceRecord(input.sheetId);
       const record = await upsertGovernanceRecord({
         ...input,
         ...(imageryEntries ? { imageryEntries } : {}),
         ...cinUpdate,
       } as Parameters<typeof upsertGovernanceRecord>[0]);
+      // Governance sign-offs are part of the record: what was ticked or
+      // changed, what it was before, who did it and when.
+      const changes = describeChanges(
+        GOVERNANCE_LABELS,
+        before as Record<string, unknown> | null,
+        { ...input, ...(imageryEntries ? { imageryEntries } : {}) },
+        {
+          summaryNotification: yesNo,
+          sentToIO: yesNo,
+          linked: yesNo,
+          savedInOpFolder: yesNo,
+          savedInInvestigatorTransferDrive: yesNo,
+          imageryTaken: yesNo,
+          coverPage: yesNo,
+          dueDate: v =>
+            v == null || v === ""
+              ? ""
+              : new Date(Number(v)).toISOString().slice(0, 10),
+          imageryEntries: imageryEntriesText,
+        }
+      );
+      if (changes.length > 0)
+        await createAuditLog({
+          sheetId: input.sheetId,
+          userId: ctx.user.id,
+          userName: ctx.user.cin ?? "Unknown",
+          userCIN: ctx.user.cin ?? undefined,
+          action: "sheet_updated",
+          details: `Governance — ${changes.join("; ")}`,
+          createdAt: Date.now(),
+        });
 
       // Keep the RS Summary tab's own complete/reopen state in sync with
       // this checkbox, and vice versa (see summary.complete/summary.reopen

@@ -102,6 +102,7 @@ export const CLEAR_TABLES = [
   "op_manager_deleted_weeks",
   "notifications",
   "audit_logs",
+  "row_history",
 ];
 
 /** Tables that exist in the shared database because another branch's

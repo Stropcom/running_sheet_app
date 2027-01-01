@@ -725,6 +725,7 @@ function DashboardLayoutContent({
     const adminPaths = [
       "/court",
       "/audit",
+      "/sheet-history",
       "/draft",
       "/operation-management",
       "/recycle-bin",

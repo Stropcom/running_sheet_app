@@ -12,6 +12,7 @@ import {
   date,
   index,
   longtext,
+  mediumtext,
 } from "drizzle-orm/mysql-core";
 
 // ─── Users ───────────────────────────────────────────────────────────────────
@@ -408,6 +409,10 @@ export const sheetRows = mysqlTable(
     rowDate: varchar("rowDate", { length: 16 }), // YYYY-MM-DD — explicit calendar date for this row (null = use inference)
     observation: text("observation"),
     isLocked: boolean("isLocked").default(false).notNull(),
+    // When the row was first fully certified (ms epoch). Set once and never
+    // cleared — even if the row is later uncertified — so every change made
+    // after that first certification is recorded in `row_history`.
+    sealedAt: bigint("sealedAt", { mode: "number" }),
     createdAt: timestamp("createdAt").defaultNow().notNull(),
     updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
   },
@@ -499,6 +504,11 @@ export const rowAttachments = mysqlTable(
     // it means "unknown", and the governance check falls back to its old
     // any-link behaviour rather than blocking on an absent value.
     faceCount: int("faceCount"),
+    // SHA-256 of the stored file, taken at upload — the "fingerprint" the Sheet
+    // history prints so a swapped image can be spotted. Null on photos
+    // uploaded before it existed (worked out the first time a sealed row's
+    // history needs it).
+    sha256: varchar("sha256", { length: 64 }),
   },
   t => [
     index("row_attachments_row_idx").on(t.rowId),
@@ -1200,6 +1210,38 @@ export const auditLogs = mysqlTable(
     index("audit_logs_created_idx").on(t.createdAt),
   ]
 );
+
+// ─── Row history (court record) ─────────────────────────────────────────────
+// What happened to a row AFTER it was first fully certified (sheet_rows.sealedAt):
+// the certified version, every later edit (old and new), re-certification,
+// photos added or withdrawn, and the row's deletion — in full. Written in the
+// background by server/db/rowHistory.ts; officers do nothing extra. Entries are
+// chained per sheet (each one carries the hash of the one before) so a quiet
+// change to an old entry can be detected. Removed together with the sheet
+// when the sheet is permanently deleted, as the audit log is.
+export const rowHistory = mysqlTable(
+  "row_history",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    sheetId: int("sheetId").notNull(),
+    rowId: int("rowId").notNull(),
+    // sealed | recertified | unlocked | signature_removed | amended |
+    // photo_added | photo_withdrawn | deleted
+    kind: varchar("kind", { length: 24 }).notNull(),
+    actorUserId: int("actorUserId"),
+    actorCIN: varchar("actorCIN", { length: 64 }),
+    createdAt: bigint("createdAt", { mode: "number" }).notNull(),
+    // The row as a JSON snapshot (shared/rowHistory.ts RowSnapshot).
+    beforeJson: mediumtext("beforeJson"),
+    afterJson: mediumtext("afterJson"),
+    note: varchar("note", { length: 500 }),
+    prevHash: varchar("prevHash", { length: 64 }),
+    hash: varchar("hash", { length: 64 }).notNull(),
+  },
+  t => [index("row_history_sheet_idx").on(t.sheetId, t.id)]
+);
+
+export type RowHistoryEntry = typeof rowHistory.$inferSelect;
 
 export type AuditLog = typeof auditLogs.$inferSelect;
 export type InsertAuditLog = typeof auditLogs.$inferInsert;

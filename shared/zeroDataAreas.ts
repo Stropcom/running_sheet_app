@@ -111,7 +111,7 @@ export const ZERO_AREAS: ZeroArea[] = [
   },
   {
     label: "Notifications and audit log",
-    tables: ["notifications", "audit_logs"],
+    tables: ["notifications", "audit_logs", "row_history"],
   },
 ];
 

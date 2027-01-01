@@ -118,6 +118,7 @@ function getSectionKey(location: string): string {
   if (location.startsWith("/operation-manager")) return "operationManager";
   if (
     location === "/audit" ||
+    location.startsWith("/sheet-history") ||
     location === "/draft" ||
     location === "/operation-management" ||
     location === "/recycle-bin" ||

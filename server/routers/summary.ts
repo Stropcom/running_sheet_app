@@ -22,6 +22,8 @@ import {
   extractSummaryLocation,
   computeSheetSummaryVehicles,
   getSheetSummaryEntries,
+  getSheetSummaryEntryById,
+  hasAuditAction,
   updateSheetSummaryEntry,
   deleteSheetSummaryEntry,
   getSheetSummarySupportHistory,
@@ -42,6 +44,7 @@ import {
   getSheetIntelData,
 } from "../db";
 import { formatRowTime } from "@shared/rowTime";
+import { describeChanges } from "@shared/auditChanges";
 import {
   buildSheetIntel,
   isCueCategory,
@@ -115,6 +118,46 @@ async function assertCanChangeIntelLine(
         "Only the officer who added this line (or an admin) can change it.",
     });
   return line;
+}
+
+// What each Summary field is called in the audit log.
+const SUMMARY_LABELS: Record<string, string> = {
+  teamLabel: "Team",
+  teamCins: "Team CINs",
+  operationName: "Operation",
+  dayDate: "Day / date",
+  startTime: "Start time",
+  finishTime: "Finish time",
+  targetName: "Target",
+  location: "Location",
+  ioSupport: "IO support",
+  intelSupport: "Intel support",
+  specialProjects: "Special projects",
+  ioContactTiming: "IO contact timing",
+  ioContactMethod: "IO contact method",
+  objectives: "Objectives",
+  criticalDecisions: "Critical decisions",
+  issues: "Issues",
+};
+
+/** Writing the Summary the first time is free (like writing a row before it is
+ * certified). Once it has been completed, any change made after it is
+ * reopened is on the record: what it said, what it became, who and when. */
+async function auditSummaryEdit(
+  ctx: { user: { id: number; cin?: string | null } },
+  sheetId: number,
+  details: string
+) {
+  if (!(await hasAuditAction(sheetId, "summary_completed"))) return;
+  await createAuditLog({
+    sheetId,
+    userId: ctx.user.id,
+    userName: ctx.user.cin ?? "Unknown",
+    userCIN: ctx.user.cin ?? undefined,
+    action: "sheet_updated",
+    details: `Summary (after it was completed) — ${details}`,
+    createdAt: Date.now(),
+  });
 }
 
 export const summaryRouter = router({
@@ -346,6 +389,13 @@ export const summaryRouter = router({
       if (input.specialProjects !== undefined) {
         await syncSummaryProjectsToTarget(input.sheetId, input.specialProjects);
       }
+      const changes = describeChanges(
+        SUMMARY_LABELS,
+        existing as Record<string, unknown> | undefined,
+        input
+      );
+      if (changes.length > 0)
+        await auditSummaryEdit(ctx, input.sheetId, changes.join("; "));
       return saved;
     }),
 
@@ -485,7 +535,7 @@ export const summaryRouter = router({
   /** Add a blank, manually-added summary line for additional information */
   addEntry: protectedProcedure
     .input(z.object({ sheetId: z.number() }))
-    .mutation(async ({ input }) => {
+    .mutation(async ({ input, ctx }) => {
       const record = await getSheetSummary(input.sheetId);
       if (record?.completedAt) {
         throw new TRPCError({
@@ -493,13 +543,14 @@ export const summaryRouter = router({
           message: "Summary is complete — reopen it before editing.",
         });
       }
+      await auditSummaryEdit(ctx, input.sheetId, "a summary line was added");
       return addManualSheetSummaryEntry(input.sheetId);
     }),
 
   /** Edit a single summary line */
   updateEntry: protectedProcedure
     .input(z.object({ sheetId: z.number(), id: z.number(), text: z.string() }))
-    .mutation(async ({ input }) => {
+    .mutation(async ({ input, ctx }) => {
       const record = await getSheetSummary(input.sheetId);
       if (record?.completedAt) {
         throw new TRPCError({
@@ -507,7 +558,14 @@ export const summaryRouter = router({
           message: "Summary is complete — reopen it before editing.",
         });
       }
+      const old = await getSheetSummaryEntryById(input.id);
       await updateSheetSummaryEntry(input.id, input.text);
+      if (old && old.sheetId === input.sheetId && old.text !== input.text)
+        await auditSummaryEdit(
+          ctx,
+          input.sheetId,
+          `summary line edited: "${old.text}" → "${input.text}"`
+        );
       return { success: true };
     }),
 
@@ -536,7 +594,7 @@ export const summaryRouter = router({
   /** Delete a single summary line (soft — it will never be regenerated) */
   deleteEntry: protectedProcedure
     .input(z.object({ sheetId: z.number(), id: z.number() }))
-    .mutation(async ({ input }) => {
+    .mutation(async ({ input, ctx }) => {
       const record = await getSheetSummary(input.sheetId);
       if (record?.completedAt) {
         throw new TRPCError({
@@ -544,7 +602,14 @@ export const summaryRouter = router({
           message: "Summary is complete — reopen it before editing.",
         });
       }
+      const old = await getSheetSummaryEntryById(input.id);
       await deleteSheetSummaryEntry(input.id);
+      if (old && old.sheetId === input.sheetId)
+        await auditSummaryEdit(
+          ctx,
+          input.sheetId,
+          `summary line removed: "${old.text}"`
+        );
       return { success: true };
     }),
 
@@ -629,7 +694,7 @@ export const summaryRouter = router({
         userName: ctx.user.cin ?? "Unknown",
         userCIN: ctx.user.cin ?? undefined,
         action: "sheet_updated",
-        details: `New Intelligence line added by ${cin}: ${input.heading.trim()}`,
+        details: `New Intelligence line added by ${cin} [${input.category}] "${input.heading.trim()}": "${input.text.trim()}"`,
         createdAt: Date.now(),
       });
       return line;
@@ -640,7 +705,11 @@ export const summaryRouter = router({
     .input(intelLineInput.extend({ sheetId: z.number(), id: z.number() }))
     .mutation(async ({ input, ctx }) => {
       await assertIntelOpen(input.sheetId);
-      await assertCanChangeIntelLine(ctx.user, input.sheetId, input.id);
+      const old = await assertCanChangeIntelLine(
+        ctx.user,
+        input.sheetId,
+        input.id
+      );
       await updateSheetIntelManualLine(input.id, intelLineFields(input));
       await createAuditLog({
         sheetId: input.sheetId,
@@ -648,7 +717,17 @@ export const summaryRouter = router({
         userName: ctx.user.cin ?? "Unknown",
         userCIN: ctx.user.cin ?? undefined,
         action: "sheet_updated",
-        details: `New Intelligence line edited by ${intelUserCIN(ctx.user)}: ${input.heading.trim()}`,
+        details: `New Intelligence line edited by ${intelUserCIN(ctx.user)} — ${
+          describeChanges(
+            { category: "Category", heading: "Heading", text: "Text" },
+            old as Record<string, unknown>,
+            {
+              category: input.category,
+              heading: input.heading.trim(),
+              text: input.text.trim(),
+            }
+          ).join("; ") || `"${input.heading.trim()}" saved with no change`
+        }`,
         createdAt: Date.now(),
       });
       return { success: true };
@@ -671,7 +750,7 @@ export const summaryRouter = router({
         userName: ctx.user.cin ?? "Unknown",
         userCIN: ctx.user.cin ?? undefined,
         action: "sheet_updated",
-        details: `New Intelligence line removed by ${intelUserCIN(ctx.user)}: ${line.heading}`,
+        details: `New Intelligence line removed by ${intelUserCIN(ctx.user)} [${line.category}] "${line.heading}": "${line.text}"`,
         createdAt: Date.now(),
       });
       return { success: true };

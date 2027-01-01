@@ -168,7 +168,6 @@ test("everything done to a row after it is certified is recorded", async ({
   expect(h.chain).toMatchObject({ ok: true, count: 8 });
 
   // The Sheet history page shows it all, as its own document.
-  await page.setViewportSize({ width: 1100, height: 3200 });
   await page.goto(`/sheet-history/${sheetId}`);
   const report = page.locator(".sh");
   await expect(report.getByText("History intact.")).toBeVisible();
@@ -192,10 +191,6 @@ test("everything done to a row after it is certified is recorded", async ({
   ).toBeVisible();
   // The photo's fingerprint is printed.
   await expect(report.getByText(added1.sha256).first()).toBeVisible();
-  await page.waitForTimeout(800);
-  await page
-    .locator(".sh")
-    .screenshot({ path: "test-results/sheet-history-desktop.png" });
 
   // Print / PDF opens the same document in its own window.
   const [popup] = await Promise.all([
@@ -217,7 +212,4 @@ test("everything done to a row after it is certified is recorded", async ({
       document.documentElement.clientWidth
   );
   expect(overflow).toBeLessThanOrEqual(1);
-  await page
-    .locator(".sh")
-    .screenshot({ path: "test-results/sheet-history-phone.png" });
 });

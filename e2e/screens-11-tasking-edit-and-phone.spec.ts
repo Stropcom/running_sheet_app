@@ -278,6 +278,19 @@ test("CTO Weekly Tasking Timeline: the time sits at the right by the team count 
         secondaryTask: "GREYFIN",
         blended: true,
       });
+    // The other Team 1 and Team 2 days are saved with no shift on purpose, so
+    // the week is exactly the bars above (an unsaved day would show the usual
+    // pattern).
+    for (const [teamRow, day] of [
+      ...[3, 5, 6].map(d => ["surv1", d] as const),
+      ...[0, 1, 2, 3, 5, 6].map(d => ["surv2", d] as const),
+    ])
+      await call("opManager.saveTaskingCell", {
+        weekStart: W,
+        dayIndex: day,
+        teamRow,
+        shiftTime: null,
+      });
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/operation-manager");
     await page.getByText(/CTO Weekly Tasking — 12 Nov/).click();
@@ -356,6 +369,19 @@ test("CTO Weekly Tasking: Edit makes every layout editable in place, Cancel puts
       shiftTime: "0600-1500",
       primaryTask: opName,
     });
+    // The rest of Team 1 and Team 2 is saved with no shift on purpose, so the
+    // test starts from a blank week (an unsaved day would show the usual
+    // pattern, and choosing that same shift would not be a change).
+    for (const [teamRow, day] of [
+      ...[1, 2, 3, 4, 5, 6].map(d => ["surv1", d] as const),
+      ...[0, 1, 2, 3, 4, 5, 6].map(d => ["surv2", d] as const),
+    ])
+      await call("opManager.saveTaskingCell", {
+        weekStart: W,
+        dayIndex: day,
+        teamRow,
+        shiftTime: null,
+      });
     await page.setViewportSize({ width: 1400, height: 900 });
     await page.goto("/operation-manager");
     await page.getByText(/CTO Weekly Tasking — 08 Oct/).click();

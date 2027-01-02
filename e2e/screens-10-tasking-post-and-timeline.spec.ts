@@ -4,6 +4,7 @@
 // Needs a running instance and a real account — see e2e/README.md.
 import { test, expect } from "@playwright/test";
 import { USERNAME, PASSWORD } from "./helpers";
+import { defaultWeekShifts } from "../shared/taskingDefaults";
 
 test.skip(
   !USERNAME || !PASSWORD,
@@ -699,6 +700,19 @@ test("CTO Weekly Tasking Timeline: a Day shift is 9 hours (0600-1500) and choosi
       shiftTime: "0600-1400",
       primaryTask: "Admin",
     });
+    // The other Team 1 and Team 2 days are saved with no shift on purpose, so
+    // this week is exactly the three bars above (an unsaved day would show
+    // the usual pattern).
+    for (const [teamRow, day] of [
+      ...[3, 4, 5, 6].map(d => ["surv1", d] as const),
+      ...[0, 1, 2, 3, 4, 5, 6].map(d => ["surv2", d] as const),
+    ])
+      await call("opManager.saveTaskingCell", {
+        weekStart: W,
+        dayIndex: day,
+        teamRow,
+        shiftTime: null,
+      });
     await page.setViewportSize({ width: 1400, height: 900 });
     await page.goto("/operation-manager");
     await page.getByText(/CTO Weekly Tasking — 03 Sep/).click();
@@ -791,5 +805,42 @@ test("CTO Weekly Tasking Timeline: a Day shift is 9 hours (0600-1500) and choosi
     }[];
     for (const r of rows.filter(r => r.name === createdName))
       await call("operation.delete", { id: r.id });
+  }
+});
+
+test("CTO Weekly Tasking: a week with only some days saved still shows Team 1 and Team 2's usual shifts on the days not saved", async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  const W = "2040-10-01"; // a Monday, a made-up week
+  const call = (proc: string, input: unknown) =>
+    page.request.post(`/api/trpc/${proc}?batch=1`, {
+      data: { "0": { json: input } },
+    });
+  await call("opManager.deleteWeek", { weekStart: W });
+  try {
+    // Only Team 1's Monday is saved (with a task) — the week is half saved.
+    await call("opManager.saveTaskingCell", {
+      weekStart: W,
+      dayIndex: 0,
+      teamRow: "surv1",
+      shiftTime: "0600-1500",
+      primaryTask: "Admin",
+    });
+    await page.setViewportSize({ width: 1400, height: 900 });
+    await page.goto("/operation-manager");
+    await page.getByText(/CTO Weekly Tasking — 01 Oct/).click();
+    await page.getByRole("combobox", { name: "Calendar view" }).click();
+    await page.getByRole("option", { name: "Timeline" }).click();
+    // One bar for every team-day that works: the saved Monday, plus the usual
+    // pattern for all the others (nothing is blank).
+    const usual = defaultWeekShifts(W);
+    usual["surv1-0"] = "0600-1500";
+    const working = Object.values(usual).filter(v => v !== "RDO").length;
+    await expect(page.locator(".tcv-bar")).toHaveCount(working);
+    // Team 1 has a bar on a day that was never saved (Wednesday).
+    expect(usual["surv1-2"] !== "RDO" || usual["surv2-2"] !== "RDO").toBe(true);
+  } finally {
+    await call("opManager.deleteWeek", { weekStart: W });
   }
 });

@@ -48,3 +48,25 @@ export function defaultTaskingShift(
   if (dayIndex === 4) return "1000-1800";
   return "RDO";
 }
+
+export const TASKING_TEAM_ROWS: readonly TaskingTeamRow[] = [
+  "surv1",
+  "surv2",
+  "ptt",
+  "cap",
+];
+
+/**
+ * The shift every team-day of a week starts with, keyed `<teamRow>-<dayIndex>`
+ * ("surv1-0" is Team 1 on Monday). A week nobody has saved shows all of it; a
+ * week where only some days were saved shows it for the days that were not, so
+ * a half-saved week never leaves Team 1 or Team 2 blank (a saved day, even one
+ * saved with no shift on purpose, is always shown as saved).
+ */
+export function defaultWeekShifts(weekStart: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const team of TASKING_TEAM_ROWS)
+    for (let day = 0; day < 7; day++)
+      out[`${team}-${day}`] = defaultTaskingShift(team, day, weekStart);
+  return out;
+}

@@ -8,7 +8,10 @@ import { useState, useEffect, useMemo } from "react";
 import { trpc } from "@/lib/trpc";
 import {} from "lucide-react";
 import { ON_DUTY_CODES } from "@shared/ctoRosterShiftUtils";
-import { defaultTaskingShift } from "@shared/taskingDefaults";
+import {
+  defaultTaskingShift,
+  defaultWeekShifts,
+} from "@shared/taskingDefaults";
 import {
   distinctBreachCount,
   taskingBreachCells,
@@ -126,17 +129,15 @@ export function useOpManagerWeek(
         });
       });
     } else {
-      // PTT and Capability always start the week with their standard shift
-      // (8 hours Monday to Friday, RDO at the weekend): a day nobody has saved
-      // yet shows it, so a week where only some cells were saved is not left
-      // with blank PTT / Capability rows. A day that was saved, even with no
-      // shift on purpose, is shown as saved.
-      for (const teamRow of ["ptt", "cap"] as const)
-        DAYS.forEach((_, dayIndex) => {
-          grid[`${teamRow}-${dayIndex}`] = {
-            shiftTime: defaultTaskingShift(teamRow, dayIndex, weekStart),
-          };
-        });
+      // Every team starts the week with its usual shift (Team 1 and Team 2
+      // swap Days and Arvos each week; PTT and Capability are 8 hours Monday
+      // to Friday): a day nobody has saved yet shows it, so a week where only
+      // some cells were saved is not left with blank team rows. A day that
+      // was saved, even with no shift on purpose, is shown as saved.
+      for (const [key, shiftTime] of Object.entries(
+        defaultWeekShifts(weekStart)
+      ))
+        grid[key] = { shiftTime };
       taskingQuery.data.forEach(cell => {
         const key = `${cell.teamRow}-${cell.dayIndex}`;
         const storedShift = cell.shiftTime ?? null;

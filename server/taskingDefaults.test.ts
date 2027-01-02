@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   PTT_CAP_SHIFT,
   defaultTaskingShift,
+  defaultWeekShifts,
   hasFixedShiftHours,
   isSurv1DayShift,
 } from "../shared/taskingDefaults";
@@ -70,5 +71,25 @@ describe("Team 1 and Team 2 still alternate Days and Arvos", () => {
       "RDO",
       "RDO",
     ]);
+  });
+});
+
+describe("a half-saved week still shows every team's usual shift", () => {
+  it("has all four teams for all seven days", () => {
+    const grid = defaultWeekShifts("2027-01-04");
+    expect(Object.keys(grid)).toHaveLength(28);
+    for (const team of ["surv1", "surv2", "ptt", "cap"])
+      for (let d = 0; d < 7; d++) expect(grid[`${team}-${d}`]).toBeTruthy();
+  });
+
+  it("matches defaultTaskingShift: Team 1 on Days and Team 2 on Arvos the week of 4 January 2027", () => {
+    const grid = defaultWeekShifts("2027-01-04");
+    expect([0, 1, 2, 3, 4, 5, 6].map(d => grid[`surv1-${d}`])).toEqual(
+      shiftsOf("surv1", "2027-01-04")
+    );
+    expect(grid["surv1-2"]).toBe("0600-1500");
+    expect(grid["surv2-0"]).toBe("RDO");
+    expect(grid["surv2-2"]).toBe("1300-2200");
+    expect(grid["surv2-4"]).toBe("1000-1800");
   });
 });

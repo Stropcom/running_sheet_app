@@ -1,6 +1,6 @@
 {
   "name": "running_sheet_app",
-  "version": "2.100.1",
+  "version": "2.101.0",
   "type": "module",
   "license": "MIT",
   "scripts": {

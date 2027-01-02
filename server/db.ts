@@ -16,6 +16,9 @@ export {
   snapshotRow,
   appendRowHistory,
   sha256Hex,
+  currentSheetFingerprint,
+  recordSheetFingerprint,
+  sheetFingerprintForPrint,
   type HistoryActor,
 } from "./db/rowHistory";
 export {

@@ -18,6 +18,9 @@ export const ROW_HISTORY_KINDS = [
   "photo_added",
   "photo_withdrawn",
   "deleted",
+  // Not about one row: the sheet became fully certified (see
+  // shared/sheetFingerprint.ts). rowId is 0 and afterJson a FingerprintRecord.
+  "sheet_fingerprint",
 ] as const;
 export type RowHistoryKind = (typeof ROW_HISTORY_KINDS)[number];
 
@@ -30,6 +33,7 @@ export const ROW_HISTORY_LABELS: Record<RowHistoryKind, string> = {
   photo_added: "Photo added",
   photo_withdrawn: "Photo withdrawn",
   deleted: "Row deleted",
+  sheet_fingerprint: "Sheet fingerprint recorded",
 };
 
 export interface SnapshotPhoto {

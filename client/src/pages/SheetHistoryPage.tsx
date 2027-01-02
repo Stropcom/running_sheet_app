@@ -2,15 +2,21 @@
 // after it was first fully certified (see shared/rowHistory.ts). Read-only;
 // officers do nothing to make it. Its own document: printed or saved from here,
 // never part of the running sheet PDF.
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useLocation, useRoute } from "wouter";
 import { ArrowLeft, Download, FileText } from "lucide-react";
 import DashboardLayout from "@/components/DashboardLayout";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { trpc } from "@/lib/trpc";
 import { buildExportPreviewCloseBar } from "@/lib/exportPreviewCloseBar";
+import {
+  matchTypedFingerprint,
+  normaliseTypedFingerprint,
+} from "@shared/sheetFingerprint";
+import { formatMoment } from "@/lib/sheetHistoryReport";
 import {
   SHEET_HISTORY_CSS,
   buildSheetHistoryHtml,
@@ -29,6 +35,19 @@ export default function SheetHistoryPage() {
     { enabled: valid }
   );
   const printedBy = user?.cin ?? null;
+  // Check a number read off a printed running sheet against the record.
+  const [typed, setTyped] = useState("");
+  const typedClean = normaliseTypedFingerprint(typed);
+  const fingerprints = (data as unknown as ReportData | undefined)
+    ?.fingerprints;
+  const typedMatch =
+    fingerprints && typedClean.length >= 12
+      ? matchTypedFingerprint(typed, fingerprints)
+      : null;
+  const typedIsCurrent =
+    !!typedMatch &&
+    (data as unknown as ReportData).currentFingerprint ===
+      typedMatch.fingerprint;
   const html = useMemo(
     () =>
       data
@@ -101,6 +120,34 @@ export default function SheetHistoryPage() {
         {valid && isLoading && <Skeleton className="h-64 w-full" />}
         {valid && error && (
           <p className="text-sm text-destructive">{error.message}</p>
+        )}
+        {data && (
+          <div className="rounded-lg border border-border bg-white p-4 mb-4">
+            <label
+              htmlFor="fingerprint-check"
+              className="block text-xs font-semibold uppercase text-foreground/70 mb-1.5"
+            >
+              Check a printed running sheet
+            </label>
+            <Input
+              id="fingerprint-check"
+              value={typed}
+              onChange={e => setTyped(e.target.value)}
+              placeholder="Type or paste the sheet fingerprint from the footer (at least the first 12 characters)"
+              className="font-mono text-sm"
+              autoComplete="off"
+              spellCheck={false}
+            />
+            {typedClean.length >= 12 && (
+              <p
+                className={`mt-2 text-sm ${typedMatch ? "text-green-800" : "text-red-800"}`}
+              >
+                {typedMatch
+                  ? `Matches revision ${typedMatch.revision}, recorded ${formatMoment(typedMatch.createdAt, data.sheet.timeZone)}${typedIsCurrent ? " — the sheet as it stands now." : " — an earlier version; the sheet has been changed and certified again since."}`
+                  : "Not found. No version of this sheet ever recorded this fingerprint — that copy is not a certified version of this sheet."}
+              </p>
+            )}
+          </div>
         )}
         {data && (
           <div className="rounded-lg border border-border bg-white p-4 sm:p-6 text-slate-900 overflow-x-auto">

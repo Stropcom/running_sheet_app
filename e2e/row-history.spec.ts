@@ -165,7 +165,13 @@ test("everything done to a row after it is certified is recorded", async ({
   expect(h.certifiedRows).toHaveLength(0);
 
   // Every entry is chained to the one before; nothing has been altered.
-  expect(h.chain).toMatchObject({ ok: true, count: 8 });
+  // (8 row entries + the sheet fingerprint recorded when the row was
+  // certified and again when it was certified again.)
+  expect(h.chain).toMatchObject({ ok: true, count: 10 });
+  expect(h.fingerprints).toHaveLength(2);
+  expect(h.fingerprints[1].fingerprint).not.toBe(h.fingerprints[0].fingerprint);
+  // The row is gone, so the sheet is no longer fully certified.
+  expect(h.currentFingerprint).toBeNull();
 
   // The Sheet history page shows it all, as its own document.
   await page.goto(`/sheet-history/${sheetId}`);

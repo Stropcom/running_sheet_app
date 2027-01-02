@@ -3,12 +3,18 @@ import { z } from "zod";
 import { protectedProcedure, router } from "../_core/trpc";
 import {
   checkHistoryChain,
+  currentSheetFingerprint,
   getOperationById,
   getRowHistoryBySheet,
   getRowsBySheetId,
   getRunningSheetById,
 } from "../db";
 import type { RowSnapshot } from "@shared/rowHistory";
+import {
+  SHEET_FINGERPRINT_KIND,
+  isFullyCertified,
+  type FingerprintRecord,
+} from "@shared/sheetFingerprint";
 
 function parse(json: string | null): RowSnapshot | null {
   if (!json) return null;
@@ -32,10 +38,11 @@ export const rowHistoryRouter = router({
           code: "NOT_FOUND",
           message: "Running sheet not found.",
         });
-      const [operation, stored, rows] = await Promise.all([
+      const [operation, stored, rows, current] = await Promise.all([
         getOperationById(sheet.operationId),
         getRowHistoryBySheet(input.sheetId),
         getRowsBySheetId(input.sheetId),
+        currentSheetFingerprint(input.sheetId),
       ]);
       const chain = checkHistoryChain(stored);
       return {
@@ -50,17 +57,42 @@ export const rowHistoryRouter = router({
         },
         generatedAt: Date.now(),
         chain,
-        entries: stored.map(e => ({
-          id: e.id,
-          rowId: e.rowId,
-          kind: e.kind,
-          actorCIN: e.actorCIN,
-          createdAt: e.createdAt,
-          note: e.note,
-          hash: e.hash,
-          before: parse(e.beforeJson),
-          after: parse(e.afterJson),
-        })),
+        // Every time the sheet became fully certified: its fingerprint, as
+        // printed in the running sheet's footer. `current` is the fingerprint
+        // of the sheet as it is right now (null unless every row is certified).
+        fingerprints: stored
+          .filter(e => e.kind === SHEET_FINGERPRINT_KIND)
+          .flatMap(e => {
+            try {
+              const rec = JSON.parse(e.afterJson ?? "") as FingerprintRecord;
+              return [
+                {
+                  id: e.id,
+                  createdAt: e.createdAt,
+                  actorCIN: e.actorCIN,
+                  note: e.note,
+                  ...rec,
+                },
+              ];
+            } catch {
+              return [];
+            }
+          }),
+        currentFingerprint: current?.fingerprint ?? null,
+        fullyCertified: isFullyCertified(rows),
+        entries: stored
+          .filter(e => e.kind !== SHEET_FINGERPRINT_KIND)
+          .map(e => ({
+            id: e.id,
+            rowId: e.rowId,
+            kind: e.kind,
+            actorCIN: e.actorCIN,
+            createdAt: e.createdAt,
+            note: e.note,
+            hash: e.hash,
+            before: parse(e.beforeJson),
+            after: parse(e.afterJson),
+          })),
         // Rows on the sheet now that have been certified (so a locked row that
         // has had no later change still shows, as "certified, unchanged").
         certifiedRows: rows

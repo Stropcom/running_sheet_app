@@ -9,6 +9,7 @@ import {
   getRunningSheetById,
   getTargetById,
   getAttachmentsByRowIds,
+  sheetFingerprintForPrint,
 } from "../db";
 
 import { getIntelExportData } from "../db";
@@ -18,7 +19,7 @@ import { adminProcedure } from "./_helpers";
 export const exportRouter = router({
   sheetData: protectedProcedure
     .input(z.object({ id: z.number() }))
-    .query(async ({ input }) => {
+    .query(async ({ input, ctx }) => {
       const sheet = await getRunningSheetById(input.id);
       if (!sheet)
         throw new TRPCError({
@@ -38,9 +39,16 @@ export const exportRouter = router({
         getCertificationsByRowIds(rowIds),
         getAttachmentsByRowIds(rowIds),
       ]);
+      // The sheet fingerprint for the PDF footer — only once every row is
+      // certified; printing also records it in the Sheet history if it is new.
+      const sheetFingerprint = await sheetFingerprintForPrint(input.id, {
+        userId: ctx.user.id,
+        cin: ctx.user.cin ?? "Unknown",
+      });
       return {
         sheet,
         operation,
+        sheetFingerprint,
         targetFullName: target?.name ?? sheet.targetName ?? null,
         rows: rows.map(row => ({
           ...row,

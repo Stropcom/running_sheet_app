@@ -134,7 +134,8 @@ export function useSheetEditing(
         exportData.sheet.sheetCins ?? null,
         exportData.sheet.createdAt,
         exportData.targetFullName ?? null,
-        exportData.sheet.sheetDate ?? null
+        exportData.sheet.sheetDate ?? null,
+        exportData.sheetFingerprint ?? null
       );
       setPendingExportType(null);
     }

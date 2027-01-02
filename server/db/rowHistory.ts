@@ -29,6 +29,12 @@ import {
   type RowSnapshot,
   type StoredEntry,
 } from "../../shared/rowHistory";
+import {
+  fingerprintInput,
+  isFullyCertified,
+  SHEET_FINGERPRINT_KIND,
+  type FingerprintRecord,
+} from "../../shared/sheetFingerprint";
 import { storageGetBytes } from "../storage";
 import { getDb } from "./core";
 
@@ -148,39 +154,154 @@ function inSheetQueue<T>(sheetId: number, fn: () => Promise<T>): Promise<T> {
   return run;
 }
 
-export async function appendRowHistory(p: {
+type AppendParams = {
   sheetId: number;
   rowId: number;
   kind: RowHistoryKind;
   actor: HistoryActor | null;
   before: RowSnapshot | null;
-  after: RowSnapshot | null;
+  after: RowSnapshot | FingerprintRecord | null;
   note?: string | null;
-}): Promise<void> {
+};
+
+/** Writes one entry linked to the sheet's last one. Call it inside
+ * `inSheetQueue` only. */
+async function appendUnqueued(
+  db: NonNullable<Awaited<ReturnType<typeof getDb>>>,
+  p: AppendParams
+): Promise<void> {
+  const [last] = await db
+    .select({ hash: rowHistory.hash })
+    .from(rowHistory)
+    .where(eq(rowHistory.sheetId, p.sheetId))
+    .orderBy(desc(rowHistory.id))
+    .limit(1);
+  const entry = {
+    sheetId: p.sheetId,
+    rowId: p.rowId,
+    kind: p.kind,
+    actorUserId: p.actor?.userId ?? null,
+    actorCIN: p.actor?.cin ?? null,
+    createdAt: Date.now(),
+    beforeJson: p.before ? JSON.stringify(p.before) : null,
+    afterJson: p.after ? JSON.stringify(p.after) : null,
+    note: p.note ?? null,
+  };
+  const prevHash = last?.hash ?? null;
+  const hash = sha256Hex(chainInput(prevHash, entry));
+  await db.insert(rowHistory).values({ ...entry, prevHash, hash });
+}
+
+export async function appendRowHistory(p: AppendParams): Promise<void> {
   const db = await getDb();
   if (!db) return;
-  await inSheetQueue(p.sheetId, async () => {
-    const [last] = await db
-      .select({ hash: rowHistory.hash })
-      .from(rowHistory)
-      .where(eq(rowHistory.sheetId, p.sheetId))
-      .orderBy(desc(rowHistory.id))
-      .limit(1);
-    const entry = {
-      sheetId: p.sheetId,
-      rowId: p.rowId,
-      kind: p.kind,
-      actorUserId: p.actor?.userId ?? null,
-      actorCIN: p.actor?.cin ?? null,
-      createdAt: Date.now(),
-      beforeJson: p.before ? JSON.stringify(p.before) : null,
-      afterJson: p.after ? JSON.stringify(p.after) : null,
-      note: p.note ?? null,
+  await inSheetQueue(p.sheetId, () => appendUnqueued(db, p));
+}
+
+// ─── Sheet fingerprint ───────────────────────────────────────────────────────
+
+/** The fingerprint of the sheet as it is now, or null when it is not fully
+ * certified (no rows, or a row that is not locked). Reads only. */
+export async function currentSheetFingerprint(
+  sheetId: number
+): Promise<{ fingerprint: string; rows: number } | null> {
+  const db = await getDb();
+  if (!db) return null;
+  const rows = await db
+    .select({ id: sheetRows.id, isLocked: sheetRows.isLocked })
+    .from(sheetRows)
+    .where(eq(sheetRows.sheetId, sheetId));
+  if (!isFullyCertified(rows)) return null;
+  const snaps: RowSnapshot[] = [];
+  for (const r of rows) {
+    const snap = await snapshotRow(r.id);
+    if (!snap) return null;
+    snaps.push(snap);
+  }
+  return {
+    fingerprint: sha256Hex(fingerprintInput(snaps)),
+    rows: snaps.length,
+  };
+}
+
+async function lastFingerprintRecord(
+  db: NonNullable<Awaited<ReturnType<typeof getDb>>>,
+  sheetId: number
+): Promise<FingerprintRecord | null> {
+  const [last] = await db
+    .select({ afterJson: rowHistory.afterJson })
+    .from(rowHistory)
+    .where(
+      and(
+        eq(rowHistory.sheetId, sheetId),
+        eq(rowHistory.kind, SHEET_FINGERPRINT_KIND)
+      )
+    )
+    .orderBy(desc(rowHistory.id))
+    .limit(1);
+  if (!last?.afterJson) return null;
+  try {
+    return JSON.parse(last.afterJson) as FingerprintRecord;
+  } catch {
+    return null;
+  }
+}
+
+/** When the sheet is fully certified and its fingerprint differs from the last
+ * one recorded (or none was), records it as the next revision. Returns the
+ * fingerprint and its revision number, or null when the sheet is not fully
+ * certified. Called after a row is certified and when a sheet is printed. */
+export async function recordSheetFingerprint(
+  sheetId: number,
+  actor: HistoryActor | null,
+  note?: string
+): Promise<FingerprintRecord | null> {
+  const db = await getDb();
+  if (!db) return null;
+  return inSheetQueue(sheetId, async () => {
+    const current = await currentSheetFingerprint(sheetId);
+    if (!current) return null;
+    const last = await lastFingerprintRecord(db, sheetId);
+    if (last && last.fingerprint === current.fingerprint) return last;
+    const record: FingerprintRecord = {
+      fingerprint: current.fingerprint,
+      revision: (last?.revision ?? 0) + 1,
+      rows: current.rows,
     };
-    const prevHash = last?.hash ?? null;
-    const hash = sha256Hex(chainInput(prevHash, entry));
-    await db.insert(rowHistory).values({ ...entry, prevHash, hash });
+    await appendUnqueued(db, {
+      sheetId,
+      rowId: 0,
+      kind: "sheet_fingerprint",
+      actor,
+      before: null,
+      after: record,
+      note,
+    });
+    return record;
   });
+}
+
+/** For the running sheet PDF's footer: the fingerprint to print, or null when
+ * the sheet is not fully certified. If recording it fails the number is still
+ * returned (without a revision) rather than printing a sheet with no footer. */
+export async function sheetFingerprintForPrint(
+  sheetId: number,
+  actor: HistoryActor | null
+): Promise<{ fingerprint: string; revision: number | null } | null> {
+  try {
+    const rec = await recordSheetFingerprint(
+      sheetId,
+      actor,
+      "Recorded when the running sheet was printed"
+    );
+    return rec
+      ? { fingerprint: rec.fingerprint, revision: rec.revision }
+      : null;
+  } catch (err) {
+    console.error("[rowHistory] FAILED to record sheet fingerprint:", err);
+    const cur = await currentSheetFingerprint(sheetId).catch(() => null);
+    return cur ? { fingerprint: cur.fingerprint, revision: null } : null;
+  }
 }
 
 // ─── What the routes call ────────────────────────────────────────────────────
@@ -294,6 +415,10 @@ export async function recordRowCertified(
       after,
     });
   }
+  // The last row to be certified makes the whole sheet certified: that is a
+  // new revision of the sheet fingerprint (nothing happens while any row is
+  // still open).
+  await recordSheetFingerprint(row.sheetId, actor);
 }
 
 /** Call after a sealed row is deleted, with the snapshot taken before. */

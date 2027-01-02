@@ -44,6 +44,20 @@ export interface ReportData {
     reason: string | null;
   };
   entries: ReportEntry[];
+  /** Each time the sheet became fully certified (the number in the running
+   * sheet's footer). */
+  fingerprints?: {
+    id: number;
+    createdAt: number;
+    actorCIN: string | null;
+    note: string | null;
+    fingerprint: string;
+    revision: number;
+    rows: number;
+  }[];
+  /** The fingerprint of the sheet as it is now (null unless fully certified). */
+  currentFingerprint?: string | null;
+  fullyCertified?: boolean;
   certifiedRows: {
     rowId: number;
     rowNumber: number;
@@ -140,6 +154,13 @@ export const SHEET_HISTORY_CSS = `
 .sh .photo img{display:block;max-width:214px;max-height:150px;margin-bottom:4px;border-radius:3px}
 .sh .photo .cap{font-size:11px;color:#334155}
 .sh .empty{color:#64748b;padding:9px 10px}
+.sh .fp{border:1px solid #94a3b8;border-radius:6px;margin:0 0 14px}
+.sh .fp h2{background:#f1f5f9;border-bottom:1px solid #94a3b8;padding:8px 10px;border-radius:6px 6px 0 0}
+.sh .fp p{margin:0;padding:8px 10px;font-size:12px;color:#334155}
+.sh .fp .item{padding:8px 10px;border-top:1px solid #e2e8f0;break-inside:avoid}
+.sh .fp .item.now{background:#f0fdf4}
+.sh .fp .rev{display:inline-block;min-width:74px;font-weight:700}
+.sh .fp .state{font-weight:600}
 @media (max-width:600px){.sh dl{grid-template-columns:1fr}.sh dt{margin-top:4px}}
 @media print{.sh .row{break-inside:auto}}
 `;
@@ -269,6 +290,35 @@ export function historySummary(data: ReportData) {
   };
 }
 
+/** The sheet fingerprints: one line per time the sheet became fully
+ * certified, the newest marked when it is the sheet as it stands. */
+function fingerprintsHtml(data: ReportData, tz: string): string {
+  const list = data.fingerprints ?? [];
+  const current = data.currentFingerprint ?? null;
+  const latest = list[list.length - 1];
+  let state: string;
+  if (!data.fullyCertified) {
+    state =
+      "Not every row on the sheet is certified right now, so the sheet has no current fingerprint. One is recorded each time the last row is certified.";
+  } else if (latest && current === latest.fingerprint) {
+    state = `The sheet as it stands now is <span class="state">revision ${latest.revision}</span> — its fingerprint matches the latest one recorded.`;
+  } else {
+    state =
+      "The sheet is fully certified but this version has not been recorded yet. It is recorded the next time the running sheet is printed.";
+  }
+  const items = list
+    .map((f, i) => {
+      const isNow = i === list.length - 1 && current === f.fingerprint;
+      return `<div class="item${isNow ? " now" : ""}"><span class="rev">Revision ${esc(f.revision)}</span>
+        <span class="when">${esc(formatMoment(f.createdAt, tz))}</span>${f.actorCIN ? ` · by <span class="who">${esc(f.actorCIN)}</span>` : ""} · ${esc(f.rows)} ${f.rows === 1 ? "row" : "rows"}${isNow ? " · <b>current</b>" : ""}
+        <br><span class="mono">${esc(f.fingerprint)}</span>${f.note ? `<div class="note">${esc(f.note)}</div>` : ""}</div>`;
+    })
+    .join("");
+  return `<section class="fp"><h2>Sheet fingerprint</h2>
+    <p>The running sheet prints this number in its footer once every row is certified. The same number on a printed copy and below means the copy is the sheet as it was certified; a number that is not listed here means that copy is not a certified version of this sheet. If the sheet is changed and certified again, a new revision is recorded.</p>
+    <p>${state}</p>${items}</section>`;
+}
+
 /** The whole report, as HTML, styled by SHEET_HISTORY_CSS. */
 export function buildSheetHistoryHtml(
   data: ReportData,
@@ -339,6 +389,7 @@ export function buildSheetHistoryHtml(
       ${count(sum.photosWithdrawn, "photo withdrawn after certification", "photos withdrawn after certification")}
     </div>
     <p class="how">This record is written automatically. Changes made to a row before it was first fully certified are not listed — they are part of writing the observation. From the first full certification on, every change is kept here with the row as it was, the row as it became, who did it and when. A row deleted after certification, and a photo withdrawn after certification, are kept in full.</p>
+    ${fingerprintsHtml(data, tz)}
     ${sections}${untouchedHtml}
     ${!sections && !untouchedHtml ? `<p class="empty">No row on this sheet has been certified yet, so there is nothing to record.</p>` : ""}
   </div>`;

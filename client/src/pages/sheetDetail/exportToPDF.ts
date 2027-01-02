@@ -6,7 +6,7 @@ import { format } from "date-fns";
 import type { ExportRow, OperationMeta, CinEntry } from "./types";
 import { ymdToPerthMs, addDaysToYmd, formatPerthDateLabel } from "./perthDates";
 import { isFullTeamMembers } from "./teamMembers";
-import { fingerprintLines } from "@shared/sheetFingerprint";
+import { fingerprintGroups } from "@shared/sheetFingerprint";
 
 // Renders attached photos as inline <img> tags at ~1/3 cell width, matching
 // the live table's proportions (see ObservationAttachments). align-items
@@ -63,17 +63,17 @@ function attachmentImagesHtml(
 }
 
 // The sheet fingerprint printed in the footer of every page — only once every
-// row on the sheet is certified (see shared/sheetFingerprint.ts).
+// row on the sheet is certified (see shared/sheetFingerprint.ts). The label sits
+// in the footer's left cell and the whole number on one line under the row.
 function fingerprintFooterHtml(
   fp: { fingerprint: string; revision: number | null } | null | undefined
-): string {
-  if (!fp) return "<b>Not fully certified</b>No sheet fingerprint";
-  return (
-    `<b>Sheet fingerprint${fp.revision ? ` · revision ${fp.revision}` : ""}</b>` +
-    fingerprintLines(fp.fingerprint)
-      .map(line => `<code>${line}</code>`)
-      .join("")
-  );
+): { label: string; number: string } {
+  if (!fp)
+    return { label: "Not fully certified — no sheet fingerprint", number: "" };
+  return {
+    label: `Sheet fingerprint${fp.revision ? ` · revision ${fp.revision}` : ""}`,
+    number: `<div class="footer-fp-number">${fingerprintGroups(fp.fingerprint)}</div>`,
+  };
 }
 
 export function exportToPDF(
@@ -417,6 +417,7 @@ export function exportToPDF(
     return parts.join("");
   })();
 
+  const footerFp = fingerprintFooterHtml(sheetFingerprint);
   const html = `<!DOCTYPE html><html><head><meta charset="UTF-8"/>
   <title>${sheetTitle}</title>
   <style>
@@ -491,8 +492,8 @@ export function exportToPDF(
     .footer-grid{display:grid;grid-template-columns:1fr 1fr 1fr;align-items:center}
     .footer-cin{font-size:10px;color:rgba(255,255,255,0.85);font-weight:700;letter-spacing:0.04em;text-transform:uppercase;text-align:right}
     .footer-fp{font-size:8px;line-height:1.25;color:rgba(255,255,255,0.85);text-align:left}
-    .footer-fp b{display:block;font-size:8px;font-weight:700;letter-spacing:0.04em;text-transform:uppercase}
-    .footer-fp code{display:block;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:8px;letter-spacing:0.02em;white-space:nowrap}
+    .footer-fp{font-weight:700;letter-spacing:0.04em;text-transform:uppercase}
+    .footer-fp-number{grid-column:1 / -1;margin-top:3px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:8px;letter-spacing:0.02em;color:rgba(255,255,255,0.85);white-space:nowrap}
     .footer-protected{text-align:center;font-size:11px;font-weight:800;letter-spacing:0.14em;color:#f87171}
     /* Certification pills */
     .pill{display:inline-flex;align-items:center;gap:4px;padding:2px 9px;border-radius:9999px;font-size:10px;font-weight:700;white-space:nowrap}
@@ -590,9 +591,10 @@ export function exportToPDF(
       <!-- Repeats at the bottom of every printed page. -->
       <tr class="footer-band"><td colspan="3">
         <div class="footer-grid">
-          <span class="footer-fp">${fingerprintFooterHtml(sheetFingerprint)}</span>
+          <span class="footer-fp">${footerFp.label}</span>
           <span class="footer-protected">Protected</span>
           <span class="footer-cin">${authorCin ? `Prepared by ${preparedByPill}` : ""}</span>
+          ${footerFp.number}
         </div>
       </td></tr>
     </tfoot>

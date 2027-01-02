@@ -101,9 +101,11 @@ test("the sheet fingerprint is printed once every row is certified and recorded 
   await expect(popup.locator(".footer-fp").first()).toContainText(
     "Sheet fingerprint · revision 1"
   );
-  const printed = (await popup.locator(".footer-fp code").allTextContents())
-    .join("")
-    .replace(/\s/g, "");
+  // The whole number is on one line under the label.
+  await expect(popup.locator(".footer-fp-number")).toHaveCount(1);
+  const printed = (
+    await popup.locator(".footer-fp-number").first().innerText()
+  ).replace(/\s/g, "");
   expect(printed).toBe(rev1.fingerprint);
   await popup.close();
 

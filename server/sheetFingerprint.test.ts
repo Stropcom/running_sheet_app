@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import type { RowSnapshot } from "../shared/rowHistory";
 import {
   fingerprintInput,
-  fingerprintLines,
+  fingerprintGroups,
   isFullyCertified,
   matchTypedFingerprint,
   normaliseTypedFingerprint,
@@ -92,17 +92,15 @@ describe("isFullyCertified", () => {
 
 describe("printing and checking a fingerprint", () => {
   const fp = sha("x");
-  it("splits 64 characters into two printed lines of 32", () => {
-    const lines = fingerprintLines(fp);
-    expect(lines).toHaveLength(2);
-    expect(lines.join(" ").replace(/ /g, "")).toBe(fp);
-    expect(lines[0]).toMatch(
-      /^[0-9a-f]{8} [0-9a-f]{8} [0-9a-f]{8} [0-9a-f]{8}$/
-    );
+  it("prints 64 characters as eight groups of 8 on one line", () => {
+    const line = fingerprintGroups(fp);
+    expect(line).not.toContain("\n");
+    expect(line.split(" ")).toHaveLength(8);
+    expect(line.replace(/ /g, "")).toBe(fp);
   });
 
   it("reads a number typed from a printout, spaces and capitals included", () => {
-    const typed = fingerprintLines(fp).join("  ").toUpperCase();
+    const typed = fingerprintGroups(fp).replace(/ /g, "  ").toUpperCase();
     expect(normaliseTypedFingerprint(typed)).toBe(fp);
   });
 

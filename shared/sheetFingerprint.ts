@@ -48,14 +48,9 @@ export interface FingerprintRecord {
   rows: number;
 }
 
-/** The hex split into lines for printing: 64 characters as two lines of 32,
- * each in groups of 8. */
-export function fingerprintLines(hex: string): string[] {
-  const groups = hex.match(/.{1,8}/g) ?? [];
-  const lines: string[] = [];
-  for (let i = 0; i < groups.length; i += 4)
-    lines.push(groups.slice(i, i + 4).join(" "));
-  return lines;
+/** The hex in groups of 8 separated by spaces, for printing on one line. */
+export function fingerprintGroups(hex: string): string {
+  return (hex.match(/.{1,8}/g) ?? []).join(" ");
 }
 
 /** Tidies what someone typed from a printout: letters and digits only, lower
